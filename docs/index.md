@@ -43,8 +43,11 @@ fixus doctor
 systemctl --user enable --now fixus.timer
 ```
 
+Or keep all of it [in a container](container.md), where the agent is locked up as well.
+
 ## Next
 
+- [How it works, with one machine or more](how-it-works.md)
 - [Let it act, with limits](limits.md)
 - [Add more machines](remote-host.md)
 - [What protects you, and what doesn't](security.md)

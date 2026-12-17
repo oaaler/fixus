@@ -11,6 +11,7 @@ extra_css = ["assets/roman.css"]
 copyright = "MIT license. Not affiliated with Anthropic or the Gatus project."
 nav = [
   { "Start" = "index.md" },
+  { "How it works" = "how-it-works.md" },
   { "Modes and limits" = "limits.md" },
   { "More machines" = "remote-host.md" },
   { "In a container" = "container.md" },

@@ -60,6 +60,12 @@ Another machine takes one command:
 fixus host add vps me@vps.example.com
 ```
 
+### In a container
+
+The loop and the agent can run in a container, under gVisor if you like. The agent then can't read your files or
+fixus's secrets, and reaches only its model and the sites you allow. Two of them work as a pair, where one takes over when the other is
+silent, and it runs on Kubernetes too. See [docs/container.md](docs/container.md).
+
 ## Commands
 
 | Command | |
@@ -101,6 +107,8 @@ More in [docs/extending.md](docs/extending.md).
 
 As a site: https://oaaler.github.io/fixus/
 
+- [How it works, with one machine or more](docs/how-it-works.md)
+- [In a container, with gVisor or on Kubernetes](docs/container.md)
 - [Modes, limits and the off switch](docs/limits.md)
 - [More machines, and a standby](docs/remote-host.md)
 - [Secrets with sops and age](docs/secrets.md)

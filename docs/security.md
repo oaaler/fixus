@@ -8,7 +8,8 @@ part is up to that agent; the rest of this page still holds.
 shell. Units must be allowed in `host.toml`. Databases are never restarted.
 
 **The remote key can only run `fixus-host`.** There the code and config must be owned by root, so the
-account it logs in to can't widen its own permissions.
+account it logs in to can't widen its own permissions. Give it
+[an account of its own](remote-host.md#an-account-with-little-power), with sudo only for what you allow.
 
 **In the [container](container.md) the agent is locked up as well.** There it is another user that can't read
 fixus's secrets, and it reaches no network except the sites you allow, whichever agent you use. Installed
