@@ -32,6 +32,7 @@ reload_test() { echo "reload $1" >> "$CALLS"; }
 X
 echo 'in_use_always() { echo "someone is using it"; }' > "$C/in-use.d/always.sh"
 echo 'in_use_never() { return 1; }' > "$C/in-use.d/never.sh"
+echo 'more_logs() { [[ $1 == box-* ]] && echo "box log of $1"; }' > "$C/actions.d/logs.sh"
 printf '#: hello <name> | says hello\naction_hello() { echo "hello $1"; }\n' > "$C/actions.d/hello.sh"
 
 echo "== actions"
@@ -57,6 +58,8 @@ has "reload" "$(act reload app)" "app reloaded"
 has "reload refused" "$(act reload busy)" "can't reload"
 has "logs of any unit" "$(act logs other 5)" "log line of other"
 hasnt "logs are masked" "$(act logs other 5)" "abc123def456"
+ok "logs of something else" "$(act logs box-1)" "box log of box-1"
+has "unknown log" "$(act logs nope)" "refused: no service"
 has "remote needs root-owned config" "$(SSH_ORIGINAL_COMMAND='units' act 2>&1)" "refused:"
 
 echo "== secrets"

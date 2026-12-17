@@ -79,6 +79,7 @@ show_logs() {  # <unit> <lines>: any service, since reading is harmless
     elif ! is_system "$u" && as_user systemctl --user cat "$u.service" >/dev/null 2>&1; then
         as_user journalctl --user -u "$u.service" -n "$2" --no-pager
     elif systemctl cat "$u.service" >/dev/null 2>&1; then sys_journal -u "$u.service" -n "$2" --no-pager
+    elif declare -F more_logs >/dev/null && more_logs "$u" "$2"; then return 0
     else refuse "no service named $u here (see 'units' and 'failed')"; fi
 }
 

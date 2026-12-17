@@ -27,6 +27,7 @@ READY_URL=''                 # or define your own ready()
 READY_TIMEOUT=900
 ready() { curl -fsS -m 10 -o /dev/null "$READY_URL" 2>/dev/null; }
 # ---- from host.conf ----
+: "${BACKUP_DAYS:=30}"         # older dumps in BACKUP_DIR are deleted
 : "${REPO:=}" "${QUADLETS:=}" "${BACKUP_DIR:=$service_home/backup/pre-upgrade}"
 : "${DEPLOY:=}"              # command that installs the quadlets from REPO and restarts what changed
 
@@ -35,7 +36,7 @@ newer() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1) 
 wait_ready() { local end=$(($(date +%s) + READY_TIMEOUT)); until ready; do (( $(date +%s) < end )) || return 1; sleep 10; done; }
 dump_db() {  # prints the path
     local f; f=$BACKUP_DIR/${DB[0]}-$(date +%Y%m%d-%H%M%S).dump
-    as_user mkdir -p "$BACKUP_DIR"
+    as_user mkdir -p "$BACKUP_DIR"; as_user find "$BACKUP_DIR" -maxdepth 1 -name '*.dump' -mtime "+$BACKUP_DAYS" -delete
     as_user podman exec "${DB[0]}" pg_dump -U "${DB[1]}" -Fc --clean --if-exists "${DB[2]}" | as_user tee "$f" >/dev/null && [[ -s $f ]] && echo "$f"
 }
 restore_db() {  # <dump>: into an empty database, so no new tables are left over

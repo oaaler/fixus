@@ -1,3 +1,3 @@
 #!/bin/bash
 echo "systemctl $*" >> "$CALLS"
-case "$*" in *is-active*) echo active ;; *"show -p FragmentPath"*) echo ;; *"cat nope"*) exit 1 ;; esac
+case "$*" in *is-active*) echo active ;; *"show -p FragmentPath"*) echo ;; *"cat nope"*|*"cat box-"*) exit 1 ;; esac

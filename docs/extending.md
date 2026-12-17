@@ -29,6 +29,9 @@ action_cache_clear() {
 | `redact` | filter that masks credentials; pipe logs through it |
 | `load_secrets <file>` | reads a sops file into the environment |
 
+`logs` reads systemd services. For anything else, define `more_logs <name> <lines>`: print the log and
+return 0, or return 1 when you don't know the name.
+
 ## In-use checks: `in-use.d/<kind>.sh`
 
 Define `in_use_<kind> <unit>`. Print a reason and return 0 when a restart would interrupt something, return 1

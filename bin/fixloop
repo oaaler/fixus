@@ -88,7 +88,7 @@ cd "$runtime/work" || exit 1   # outside $HOME, so no personal CLAUDE.md is pick
 env -i "${keep[@]}" timeout "$TIME_LIMIT" claude -p "$prompt" \
     --model "$MODEL" --max-turns "$MAX_TURNS" --tools "$tools" --permission-mode dontAsk --allowedTools "${allowed[@]}" \
     --setting-sources project --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
-    > "$log" 2> "$state/runs/$run.err"
+    < /dev/null > "$log" 2> "$state/runs/$run.err"
 rc=$?
 find "$state/runs" -type f -mtime +30 -delete
 
