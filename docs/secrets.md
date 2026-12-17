@@ -30,4 +30,4 @@ Variables that are already set win, so systemd credentials or another secret man
 only gets its own login token.
 
 Actions can read an encrypted file on their host with `load_secrets <file>`; see
-[restic.sh](../host/actions/restic.sh).
+[restic.sh](https://github.com/oaaler/fixus/blob/main/host/actions/restic.sh).

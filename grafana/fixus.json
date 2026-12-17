@@ -35,7 +35,7 @@
    "id": 1,
    "type": "stat",
    "title": "Loop last ran",
-   "description": "How long ago fixus ran. It runs every few minutes, so orange means it stopped, or its machine is off. Stays at 0 while Claude is working.",
+   "description": "How long ago fixus ran. It runs every few minutes, so orange means it stopped, or its machine is off.",
    "gridPos": {
     "x": 0,
     "y": 0,
@@ -53,7 +53,7 @@
       "uid": "${datasource}"
      },
      "refId": "A",
-     "expr": "clamp_min(time() - max(last_over_time(fixus_loop_last_run_timestamp_seconds[7d])) - 4800 * max(last_over_time(fixus_loop_running[7d])), 0)",
+     "expr": "clamp_min(time() - max(last_over_time(fixus_loop_last_run_timestamp_seconds[7d])), 0)",
      "instant": true,
      "range": false
     }

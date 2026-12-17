@@ -43,7 +43,7 @@ when it's fine. Switch it on with `IN_USE=([unit]=kind)`.
 ## Upgrades: `/etc/fixus/upgrades.d/<component>.sh`
 
 Add `upgrade` to `ACTIONS`. For a container, set the variables shown in
-[myapp.sh](../examples/upgrades.d/myapp.sh). `host.conf` then also needs:
+[myapp.sh](https://github.com/oaaler/fixus/blob/main/examples/upgrades.d/myapp.sh). `host.conf` then also needs:
 
 ```bash
 REPO=/home/me/containers                  # git clone with your quadlets
@@ -54,7 +54,7 @@ DEPLOY='/home/me/containers/deploy.sh'    # installs them and restarts what chan
 With Docker Compose, set `COMPOSE=/home/me/stack/compose.yml` in the recipe instead; only `REPO` is needed
 then. Set `SERVICE_USER` to the owner of the clone.
 
-For anything else, define `upgrade()` yourself, as in [apt.sh](../examples/upgrades.d/apt.sh), and end with
+For anything else, define `upgrade()` yourself, as in [apt.sh](https://github.com/oaaler/fixus/blob/main/examples/upgrades.d/apt.sh), and end with
 `status "ok"` or `die "reason"`.
 
 ## Monitors

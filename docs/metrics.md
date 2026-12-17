@@ -1,6 +1,6 @@
 # Dashboard and metrics
 
-Import [grafana/fixus.json](../grafana/fixus.json) in Grafana and pick your Prometheus data source.
+Import [grafana/fixus.json](https://github.com/oaaler/fixus/blob/main/grafana/fixus.json) in Grafana and pick your Prometheus data source.
 
 ![The dashboard with example data](dashboard.png)
 
@@ -17,7 +17,8 @@ They include check names and Claude's one-line summaries, so treat them like the
 | Metric | |
 |---|---|
 | `fixus_loop_last_run_timestamp_seconds` | when the loop last ran; alert when it gets old |
-| `fixus_loop_running` | 1 while Claude is working |
+| `fixus_paused` | 1 while paused |
+| `fixus_loop_running` | Claude runs that are busy now |
 | `fixus_monitor_up`, `fixus_host_up{host}` | what the loop can reach; hosts are tried hourly |
 | `fixus_checks_failing`, `fixus_checks_waiting` | failing now, and waiting for a person |
 | `fixus_check_waiting{check,step,since}` | what a person has to do; the value is the last loop time |

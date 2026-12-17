@@ -95,6 +95,8 @@ More in [docs/extending.md](docs/extending.md).
 
 ## Docs
 
+As a site: https://oaaler.github.io/fixus/
+
 - [Modes, limits and the off switch](docs/limits.md)
 - [More machines, and a standby](docs/remote-host.md)
 - [Secrets with sops and age](docs/secrets.md)
@@ -106,5 +108,6 @@ More in [docs/extending.md](docs/extending.md).
 
 `tests/run.sh` runs everything against fake services in a temporary folder. `tests/real.sh` breaks and upgrades
 real containers over SSH; it runs on GitHub, on a machine that is thrown away.
+`tests/docs.sh` checks that commands, settings and metrics in the docs exist.
 
 MIT license. Not affiliated with Anthropic or the Gatus project.

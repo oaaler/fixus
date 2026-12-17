@@ -191,6 +191,9 @@ has "and is marked as inside one" "$(< "$T/claude-env")" "FIXUS_INSIDE_RUN=$T/ru
 has "unknown host" "$("$T/bin/fixus" mars restart app 2>&1)" "unknown host"
 has "doctor lists every problem" "$(sed -i 's/^NOTIFIER=.*/NOTIFIER=nope/' "$C/fixus.conf"; "$T/bin/fixus" doctor 2>&1)" "host home answers"
 
+has "an SSH key from the secrets" "$(runtime=$T/keys SECRETS=$T/key.env SSH_KEY='' ALLOW_PLAIN_SECRETS=yes; echo "FIXUS_SSH_KEY_MY_VPS_B64=$(base64 <<< 'the key')" > "$T/key.env"
+    eval "$(sed -n '/^key_name()/,/^}/p' "$T/lib/common.sh")"; source "$T/lib/secrets.sh"; ssh_key_for my-vps && cat "$key"; ls "$T/keys")" "the key
+ssh-my-vps.key"
 echo "== pause, limits, known fixes"
 sed -i 's/^NOTIFIER=.*/NOTIFIER=$FAKE\/bin\/notifier/' "$C/fixus.conf"; rm -f "$T/silent"; rm -rf "$S"; : > "$CALLS"
 echo not_fixed > "$T/verdict"; printf 'Apps / App: down\nApps / Slow: late\n' > "$T/failing"; loop > /dev/null

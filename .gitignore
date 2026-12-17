@@ -1,3 +1,5 @@
 secrets.env
 !examples/secrets.env
 *.key
+site/
+.cache/

@@ -17,6 +17,12 @@ jobs:
       - run: shellcheck -x -S warning bin/* lib/run lib/setup lib/*.sh host/fixus-host host/upgrade host/*.sh host/*/*.sh monitors/* notifiers/* install.sh tests/*.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # lets the upgrade tests use unshare
       - run: tests/run.sh
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/docs.sh
+      - run: pip install -q zensical==0.1.6 && zensical build --clean --strict
 
   real:   # with real Docker, systemd, SSH and sudo, on the runner itself
     runs-on: ubuntu-latest

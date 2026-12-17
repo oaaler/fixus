@@ -58,7 +58,7 @@ ssh_key_for() {  # <host>: sets key to a file; a key in the secrets is written t
     load_secrets "$SECRETS" || return 1
     [[ -n ${!name:-} ]] || name=FIXUS_SSH_KEY_B64   # one key for every host
     [[ -n ${!name:-} ]] || { echo "no SSH key for $1 in $SECRETS (fixus host add makes one)" >&2; return 1; }
-    (umask 077; mkdir -p "$runtime"; base64 -d <<< "${!name}" > "$key.$BASHPID" && mv "$key.$BASHPID" "$key")
+    (umask 077; mkdir -p "$runtime"; new=$(mktemp "$key.XXXXXX") && base64 -d <<< "${!name}" > "$new" && mv "$new" "$key")
 }
 plugin() {  # <folder> <name or path> -> path of an executable
     local p=$2; [[ $p == */* ]] || p=$root/$1/$2.sh
