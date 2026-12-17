@@ -13,6 +13,25 @@ that account. Without it, leave `system_units` empty and the `system` and `upgra
 
 **Docker:** the account must be in the `docker` group, or set `service_user = "root"` with passwordless sudo.
 
+### An account with little power
+
+The account needs sudo only for what you allow, so it doesn't have to be yours. Make one, here `svc-fixus`, without a
+password, and let it read the system log (group `systemd-journal`). In `/etc/sudoers.d/fixus`, check it with
+`visudo -cf` first:
+
+```
+svc-fixus ALL=(apps) NOPASSWD: ALL
+svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemctl restart --no-block nginx.service
+svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block nginx.service
+svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=fixus-reboot --collect --quiet --on-active=60 systemctl reboot
+svc-fixus ALL=(root) NOPASSWD: /usr/bin/timeout 90 du -x -B1 --max-depth=2 /
+svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemctl reset-failed fixus-upgrade-app
+svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=fixus-upgrade-app --collect --quiet /usr/local/lib/fixus/fixus __upgrade app *
+```
+
+The first line is for `service_user = "apps"`, the owner of your containers. Then the two lines per system unit, the
+reboot, `disk-usage`, and two lines per upgrade recipe. Leave out what you don't use.
+
 **To remove a host:** delete its line in `fixus.toml`, and the `fixus-vps` line in `authorized_keys` there.
 
 ## A standby

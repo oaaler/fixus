@@ -380,6 +380,9 @@ func (h *Host) mayStart(u unit) error {
 
 func (h *Host) systemctl(u unit, args ...string) *exec.Cmd {
 	if u.system {
+		if reads := args[0] == "is-active" || args[0] == "status"; reads && !h.LogWithSudo {
+			return exec.Command("systemctl", args...)
+		}
 		return exec.Command("sudo", append([]string{"-n", "systemctl"}, args...)...)
 	}
 	return h.asUser(append([]string{"systemctl", "--user"}, args...)...)
