@@ -1,8 +1,11 @@
+<img src="docs/assets/icon.svg" alt="" width="96" align="right">
+
 # fixus
 
 **Fixes failing Gatus checks with an AI agent, without giving it a shell.** It uses Claude, or whatever you plug in.
 
-*Fixus* is Latin for "fixed in place", and nearly rhymes with status.
+*Fixus* is Latin for "fixed in place", and nearly rhymes with status. The icon is a *tabula ansata*, the plate that
+Romans nailed to a wall.
 
 A timer asks your monitoring what is failing. If something stays broken, a headless AI
 agent reads the logs, finds the cause and tries a fix. Its only command is `fixus`, which can do exactly what you listed and nothing else. You get one message saying what

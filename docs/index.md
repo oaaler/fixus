@@ -1,7 +1,15 @@
-# fixus
+<div class="tabula" markdown>
+
+# <span role="img" aria-label="fixus">FIXVS</span>
+
+Fixed · in · place
+
+</div>
 
 **Fixes failing Gatus checks with an AI agent, without giving it a shell.** It uses Claude unless you plug in
 [another agent or model](extending.md#agents). Uptime Kuma and Alertmanager work too.
+
+<div class="wide" markdown>
 
 ```mermaid
 flowchart LR
@@ -12,6 +20,8 @@ flowchart LR
     F -->|restricted SSH key| H2[other hosts]
     C -->|fixed / needs you| N[Notification]
 ```
+
+</div>
 
 1. A timer asks your monitoring what is failing.
 2. If something stays broken, the agent reads the logs, finds the cause and tries the gentlest fix that could work.

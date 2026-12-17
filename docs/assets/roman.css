@@ -1,0 +1,177 @@
+/* Marble, Pompeian red and bronze. Headings in Cinzel, drawn after Roman inscriptions (SIL OFL, cinzel-OFL.txt). */
+@font-face {
+  font-family: "Cinzel";
+  src: url("cinzel.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root,
+[data-md-color-scheme="default"] {
+  --cinnabar: #9c2a1f;
+  --cinnabar-deep: #7c1f17;
+  --bronze: #4d6f63;
+  --vein: #d9d6cf;
+  --inscription: #f4f3f0;
+}
+
+[data-md-color-scheme="slate"] {
+  --bronze: #8fb5a6;
+  --vein: #3a3734;
+}
+
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #9c2a1f;
+  --md-primary-fg-color--light: #b5483c;
+  --md-primary-fg-color--dark: #7c1f17;
+  --md-primary-bg-color: #f4f3f0;
+  --md-primary-bg-color--light: #f4f3f0b3;
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #4d6f63;
+  --md-accent-fg-color--transparent: #4d6f631a;
+  --md-accent-bg-color: #f4f3f0;
+}
+
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #f7f6f3;
+  --md-default-fg-color: #262322;
+  --md-typeset-color: #262322;
+  --md-typeset-a-color: #9c2a1f;
+  --md-code-bg-color: #edebe6;
+  --md-code-fg-color: #2f2b29;
+  --md-typeset-table-color: #d9d6cf;
+  --md-footer-bg-color: #262322;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #1a1918;
+  --md-default-fg-color: #e6e2dc;
+  --md-typeset-color: #e6e2dc;
+  --md-typeset-a-color: #e58a78;
+  --md-accent-fg-color: #8fb5a6;
+  --md-accent-fg-color--transparent: #8fb5a61a;
+  --md-code-bg-color: #252321;
+  --md-code-fg-color: #dcd7d0;
+  --md-typeset-table-color: #3a3734;
+  --md-footer-bg-color: #121110;
+}
+
+/* The bar on top is painted red, as inscriptions were */
+.md-header {
+  background-color: var(--md-primary-fg-color);
+  color: var(--md-primary-bg-color);
+}
+.md-header .md-search__button {
+  background-color: #7c1f17;
+  color: #f4f3f0;
+}
+.md-header .md-search__button::before {
+  background-color: #f4f3f0;
+}
+.md-header .md-search__button::after {
+  background: #f4f3f026;
+  color: #f4f3f0;
+}
+.md-header__title {
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.md-typeset {
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+.md-typeset h1,
+.md-typeset h2 {
+  font-family: "Cinzel", "Times New Roman", serif;
+  color: var(--md-default-fg-color);
+  text-wrap: balance;
+}
+.md-typeset h1 {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.md-typeset h2 {
+  font-weight: 600;
+  font-size: 1.3em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--vein);
+}
+.md-typeset h3 {
+  font-weight: 700;
+}
+
+/* Steps are counted the Roman way */
+.md-typeset ol:not([class]) {
+  list-style-type: upper-roman;
+}
+.md-typeset ol:not([class]) > li::marker {
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  color: var(--md-typeset-a-color);
+}
+
+/* Tabula ansata: the plate with two handles that Romans nailed to a wall */
+.tabula {
+  --ear: clamp(1.4rem, 7vw, 2.6rem);
+  position: relative;
+  margin: 0.8rem var(--ear) 1.8rem;
+  padding: 1.5rem 1rem 1.3rem;
+  background: var(--cinnabar);
+  color: var(--inscription);
+  text-align: center;
+}
+.tabula::before,
+.tabula::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  width: var(--ear);
+  background: radial-gradient(circle at 50% 50%, var(--md-default-bg-color) 0 0.2rem, transparent 0.23rem) var(--cinnabar);
+}
+.tabula::before {
+  right: calc(100% - 1px);
+  clip-path: polygon(0 0, 100% 34%, 100% 66%, 0 100%);
+}
+.tabula::after {
+  left: calc(100% - 1px);
+  clip-path: polygon(100% 0, 0 34%, 0 66%, 100% 100%);
+}
+.md-typeset .tabula h1 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(2.6rem, 13vw, 4.6rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin-right: -0.1em;
+  line-height: 1;
+  text-shadow: 0 -1px 0 var(--cinnabar-deep), 0 1px 0 #ffffff40;
+}
+.md-typeset .tabula p {
+  margin: 0.7rem 0 0;
+  font-family: "Cinzel", serif;
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+}
+.md-typeset .tabula .headerlink {
+  display: none;
+}
+
+/* Diagrams: on a phone, scroll sideways instead of shrinking */
+.wide {
+  overflow-x: auto;
+}
+.wide .mermaid {
+  min-width: 34rem;
+}
+.mermaid {
+  --md-mermaid-node-bg-color: var(--md-code-bg-color);
+  --md-mermaid-node-fg-color: var(--bronze);
+  --md-mermaid-edge-color: var(--bronze);
+  --md-mermaid-label-bg-color: var(--md-default-bg-color);
+}

@@ -7,6 +7,8 @@ repo_url = "https://github.com/oaaler/fixus"
 repo_name = "oaaler/fixus"
 edit_uri = "edit/main/docs/"
 strict = true
+extra_css = ["assets/roman.css"]
+copyright = "MIT license. Not affiliated with Anthropic or the Gatus project."
 nav = [
   { "Start" = "index.md" },
   { "Modes and limits" = "limits.md" },
@@ -19,6 +21,10 @@ nav = [
 
 [project.theme]
 language = "en"
+logo = "assets/logo.svg"
+favicon = "assets/icon.svg"
+font.text = "Alegreya Sans"
+font.code = "JetBrains Mono"
 features = [
   "announce.dismiss",
   "content.code.annotate",
@@ -39,16 +45,22 @@ features = [
 ]
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun-moon"
 toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
 [project.markdown_extensions]
