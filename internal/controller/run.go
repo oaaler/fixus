@@ -251,7 +251,7 @@ func (r *round) run() (string, error) {
 				continue
 			}
 		}
-		if fix := r.KnownFixes[name]; fix != "" && real {
+		if fix := r.KnownFixes[name]; fix != "" && real && !r.Watch {
 			if r.knownFix(name, fix) {
 				continue // the next round shows whether it helped
 			}

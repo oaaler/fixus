@@ -1,0 +1,73 @@
+# fixus on Kubernetes, for hosts it reaches over SSH. See docs/container.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fixus
+data:
+  fixus.toml: |
+    watch = true
+    monitor = "gatus"
+    monitor_url = "http://gatus.monitoring:8080"
+    secrets = "/secrets/secrets.env"
+    plain_secrets = true
+    known_hosts = "known_hosts"
+    [hosts]
+    vps = "me@vps.example.com:22"
+  known_hosts: ""
+  runbook.md: "How my services work."
+  notes.md: ""
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fixus
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fixus
+spec:
+  replicas: 1            # not more: each one would start its own agent for the same failure
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: fixus }
+  template:
+    metadata:
+      labels: { app: fixus }
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      containers:
+        - name: fixus
+          image: registry.example.com/fixus:latest   # yours, with Claude Code in it
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, SETUID, SETGID, SETFCAP, NET_ADMIN]
+          resources:
+            limits: { memory: 2Gi }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: secrets, mountPath: /secrets, readOnly: true }
+            - { name: state, mountPath: /state }
+            - { name: tmp, mountPath: /tmp }
+            - { name: run, mountPath: /run/fixus }
+      volumes:
+        - name: config
+          configMap: { name: fixus }
+        - name: secrets        # kubectl create secret generic fixus --from-file=secrets.env
+          secret: { secretName: fixus, defaultMode: 0400 }
+        - name: state
+          persistentVolumeClaim: { claimName: fixus }
+        - name: tmp
+          emptyDir: { medium: Memory }
+        - name: run
+          emptyDir: { medium: Memory }

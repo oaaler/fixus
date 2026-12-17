@@ -29,13 +29,14 @@ type agent struct {
 	prompt  func(*exec.Cmd, string)
 	env     map[string]string
 	secrets []string                                    // the only ones it gets
+	domains []string                                    // the only sites it reaches from the box
 	read    func(file string) (report string, r record) // also what it cost, if it says so
 }
 
 func (c *Controller) agent() agent {
 	if c.Agent != "claude" {
 		path := conf.Path(c.dir, c.Agent)
-		return agent{name: filepath.Base(path), ext: ".log", command: path, secrets: c.AgentSecrets, env: c.Env,
+		return agent{name: filepath.Base(path), ext: ".log", command: path, secrets: c.AgentSecrets, env: c.Env, domains: c.WebDomains,
 			prompt: func(cmd *exec.Cmd, text string) { cmd.Stdin = strings.NewReader(text) },
 			read: func(file string) (string, record) {
 				b, _ := os.ReadFile(file)
@@ -50,7 +51,7 @@ func (c *Controller) agent() agent {
 	if v, _ := c.secretValue(secrets[0]); v == "" {
 		secrets[0] = "ANTHROPIC_API_KEY"
 	}
-	return agent{name: "claude", ext: ".jsonl", command: "claude", secrets: secrets, read: transcript,
+	return agent{name: "claude", ext: ".jsonl", command: "claude", secrets: secrets, read: transcript, domains: append([]string{"api.anthropic.com"}, c.WebDomains...),
 		args: append([]string{"--model", c.Claude.Model, "--max-turns", fmt.Sprint(c.Claude.MaxTurns), "--tools", tools, "--permission-mode", "dontAsk",
 			"--setting-sources", "project", "--strict-mcp-config", "--no-session-persistence", "--output-format", "stream-json", "--verbose",
 			"--allowedTools"}, allowed...),
@@ -93,6 +94,13 @@ func (c *Controller) runAgent(a agent, work, log, errFile string) error {
 		if v, _ := c.secretValue(k); v != "" {
 			cmd.Env = append(cmd.Env, k+"="+v)
 		}
+	}
+	if boxed() {
+		done, err := c.box(cmd, work, a.domains)
+		if err != nil {
+			return errors.Join(err, sys.Write(errFile, err.Error()+"\n", 0o600))
+		}
+		defer done()
 	}
 	out, err1 := os.OpenFile(log, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	errOut, err2 := os.OpenFile(errFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)

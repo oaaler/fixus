@@ -1,4 +1,5 @@
 # ~/.config/fixus/fixus.toml, on the machine that runs the loop. The commented lines are the defaults.
+# watch = false                            # true: look at everything, change nothing on any host
 monitor = "gatus"                          # or uptime-kuma, alertmanager, or the path of your own
 monitor_url = "http://127.0.0.1:8080"
 notifier = "stdout"                        # or pushover, ntfy, or the path of your own
@@ -17,7 +18,7 @@ web_domains = ["github.com"]               # sites fixus may read (only with Cla
 # ssh_key = "~/.ssh/fixus"                 # one key of your own, instead of one per host in the secrets
 
 [hosts]
-home = "local"
+home = "local"                             # from a container: "unix:/host/host.sock", see docs/container.md
 # vps = "me@vps.example.com:22"            # "fixus host add" writes this
 
 [known_fixes]                              # tried once before the agent is asked

@@ -20,6 +20,7 @@ import (
 
 const usage = `fixus: fix failing checks with an AI agent, whose only command is this one.
   fixus run                      one round: monitor, agent, fix, notify (from a timer); --dry-run, --fake
+  fixus serve [5m]               a round every 5 minutes, for where there is no systemd timer
   fixus init                     set up this machine, step by step
   fixus host add <name> <user@host[:port]>   set up another machine, or update fixus there
   fixus <host> <action> [args]   run an action on a host ("fixus <host> help" lists them)
@@ -33,7 +34,7 @@ const usage = `fixus: fix failing checks with an AI agent, whose only command is
   fixus version`
 
 // Names that can't be used for a host.
-var commands = []string{"run", "init", "host", "hosts", "monitor", "needs", "history", "pause", "resume", "doctor", "migrate", "version", "help"}
+var commands = []string{"run", "serve", "init", "host", "hosts", "monitor", "needs", "history", "pause", "resume", "doctor", "migrate", "version", "help"}
 
 // Main is the fixus command.
 func Main(args []string) int {
@@ -49,7 +50,7 @@ func dispatch(args []string) (int, error) {
 		args = []string{"help"}
 	}
 	inside, rest := os.Getenv("FIXUS_INSIDE_RUN"), args[1:]
-	if inside != "" && slices.Contains([]string{"run", "pause", "resume", "init", "host", "migrate"}, args[0]) {
+	if inside != "" && slices.Contains([]string{"run", "serve", "pause", "resume", "init", "host", "migrate"}, args[0]) {
 		return 2, host.Refusal("not from inside a run")
 	}
 	switch args[0] {
@@ -61,6 +62,8 @@ func dispatch(args []string) (int, error) {
 		return 0, nil
 	case "run":
 		return Run(rest)
+	case "serve":
+		return fail(Serve(rest))
 	case "init":
 		return fail(initialize())
 	case "host":
@@ -200,6 +203,9 @@ func (c *Controller) doctor() (code int) {
 	a := c.agent()
 	_, err := exec.LookPath(a.command)
 	check("agent "+a.command+" is installed", err)
+	if boxed() {
+		check("the agent can be boxed", c.tryBox())
+	}
 	if c.Agent != "claude" {
 		for _, k := range a.secrets {
 			if v, err := c.secretValue(k); v == "" {

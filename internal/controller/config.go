@@ -19,9 +19,11 @@ import (
 	"github.com/oaaler/fixus/internal/host"
 	"github.com/oaaler/fixus/internal/secrets"
 	"github.com/oaaler/fixus/internal/sys"
+	"github.com/oaaler/fixus/internal/wire"
 )
 
 type Config struct {
+	Watch        bool // change nothing, on any host
 	Monitor      string
 	MonitorURL   string `toml:"monitor_url"`
 	Notifier     string
@@ -204,8 +206,27 @@ func (c *Controller) sshKey(h string) (string, error) {
 	return file, errors.Join(os.MkdirAll(c.runtime, 0o700), sys.Write(file, string(text), 0o600))
 }
 
+// onlyReads asks the host: its help marks what changes something with a *. What isn't listed doesn't count as reading.
+func (c *Controller) onlyReads(h, action string) bool {
+	var b strings.Builder
+	if action == "help" || action == "controllers" {
+		return true
+	}
+	c.on(h, "", &b, nothing{}, "help")
+	for _, l := range sys.Split(b.String()) {
+		if f := strings.Fields(l); strings.HasPrefix(l, "  ") && f[0] == action {
+			return true
+		}
+	}
+	return false
+}
+
 // on runs an action on a host and returns its exit code. inside is the folder of a run, when the agent asks.
 func (c *Controller) on(h, inside string, out, errOut io.Writer, args ...string) int {
+	if c.Watch && !c.onlyReads(h, args[0]) {
+		fmt.Fprintln(errOut, host.Refusal("this fixus only watches, so nothing was done. Report needs_human with the command you would have run."))
+		return 2
+	}
 	if inside != "" {
 		ids, err := problemIDs(inside)
 		if err != nil {
@@ -215,6 +236,9 @@ func (c *Controller) on(h, inside string, out, errOut io.Writer, args ...string)
 		args = append([]string{ids}, args...)
 	}
 	dest := c.Hosts[h]
+	if socket, ok := strings.CutPrefix(dest, "unix:"); ok {
+		return wire.Call(socket, args, out, errOut)
+	}
 	if dest == "local" {
 		return host.Run(args, false, out, errOut)
 	}

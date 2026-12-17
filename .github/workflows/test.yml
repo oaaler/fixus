@@ -19,6 +19,12 @@ jobs:
       - run: shellcheck -x -S warning -s bash -e SC2034,SC2154 assets/*.sh install.sh tests/*.sh examples/*/*.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # lets the upgrade tests use unshare
       - run: tests/run.sh
+  container:   # can the agent get out?
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: podman build --target fixus -t localhost/fixus:test . && tests/container.sh localhost/fixus:test
   real:   # with real Docker, systemd, SSH and sudo, on the runner itself
     runs-on: ubuntu-latest
     timeout-minutes: 15

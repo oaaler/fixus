@@ -10,6 +10,10 @@ shell. Units must be allowed in `host.toml`. Databases are never restarted.
 **The remote key can only run `fixus-host`.** There the code and config must be owned by root, so the
 account it logs in to can't widen its own permissions.
 
+**In the [container](container.md) the agent is locked up as well.** There it is another user that can't read
+fixus's secrets, and it reaches no network except the sites you allow, whichever agent you use. Installed
+without the container, it runs as your own user, and only its own command rules hold it back.
+
 **The program is built in the open.** Releases have checksums and a signed build record:
 `gh attestation verify fixus-linux-amd64 -R oaaler/fixus`.
 

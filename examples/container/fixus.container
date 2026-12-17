@@ -1,0 +1,28 @@
+# ~/.config/containers/systemd/fixus.container: fixus in a container with Podman. See docs/container.md.
+[Unit]
+Description=fixus
+Requires=fixus-host.socket
+After=fixus-host.socket
+
+[Container]
+Image=localhost/fixus:latest
+Pull=never
+# With gVisor, the container has a kernel of its own. A small script that adds two options to runsc:
+# GlobalArgs=--runtime=/home/me/.local/lib/gvisor/runsc
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run/fixus:mode=700
+DropCapability=all
+AddCapability=CHOWN SETUID SETGID SETFCAP NET_ADMIN
+NoNewPrivileges=true
+Volume=%h/.config/fixus-container:/config:ro
+Volume=%h/.config/fixus-container/secrets.env:/secrets.env:ro
+Volume=%t/fixus-host:/host
+Volume=fixus-state:/state
+
+[Service]
+Restart=on-failure
+MemoryMax=2G
+
+[Install]
+WantedBy=default.target

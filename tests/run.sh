@@ -256,6 +256,10 @@ ok "known fix didn't help: the agent" "$(runs)" $((n + 1))
 has "told so" "$(< "$T/prompt")" "already tried, didn't help: fixus home start app"
 loopconf 'limits.runs_per_hour = 2' "${known[@]}"; age 4000 attempts; n=$(runs); loop > /dev/null
 ok "run limit" "$(runs)" "$n"; has "says so" "$(< "$T/notified")" "2 runs in the last hour"
+loopconf 'watch = true' "${known[@]}"; age 90000 attempts; : > "$CALLS"; loop > /dev/null
+hasnt "watch: no known fix" "$(< "$CALLS")" "start app"; ok "but the agent looks" "$(runs)" 1
+has "watch: nobody changes anything" "$("$F" home restart app 2>&1)" "only watches"
+has "reading is fine" "$("$F" home units 2>&1)" "tunnel"
 loopconf
 
 echo "== runs at the same time, standby"

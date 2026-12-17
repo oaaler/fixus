@@ -6,6 +6,7 @@ permissions:
   contents: write
   id-token: write
   attestations: write
+  packages: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -23,5 +24,18 @@ jobs:
         with:
           subject-path: dist/fixus-*
       - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+  image:   # without an agent: see docs/container.md
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          docker buildx build --push --target fixus --platform linux/amd64,linux/arm64 -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" .
         env:
           GH_TOKEN: ${{ github.token }}

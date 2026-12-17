@@ -3,6 +3,8 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,11 +15,19 @@ import (
 	"github.com/oaaler/fixus/internal/host"
 	"github.com/oaaler/fixus/internal/secrets"
 	"github.com/oaaler/fixus/internal/sys"
+	"github.com/oaaler/fixus/internal/wire"
 )
 
 func main() { os.Exit(run(filepath.Base(os.Args[0]), os.Args[1:])) }
 
 func run(name string, args []string) int {
+	// In the box only process 1 starts something; every other fixus is the agent's, and asks the real one.
+	if socket := os.Getenv("FIXUS_SOCKET"); socket != "" {
+		if os.Getpid() == 1 && len(args) > 1 && args[0] == "__agent" {
+			return controller.Boxed(args[1:])
+		}
+		return wire.Call(socket, args, os.Stdout, os.Stderr)
+	}
 	switch name {
 	case "fixus-host": // the forced command of the SSH key
 		return host.Main(args)
@@ -39,6 +49,12 @@ func run(name string, args []string) int {
 			return host.Upgrade(args[1:])
 		case "__host": // asked by a script, see assets/lib.sh
 			return host.Helper(args[1:])
+		case "__answer": // one command from a container, on a socket that systemd accepted
+			c, err := net.FileConn(os.Stdin)
+			if err != nil {
+				return report(err)
+			}
+			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int { return host.Run(args, false, out, errOut) }))
 		case "__get":
 			if len(args) != 2 {
 				return 2
