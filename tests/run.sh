@@ -278,8 +278,9 @@ has "its check" "$(< "$S/attempts")" "Apps / One"
 mkdir "$R/never"; echo 'Apps / One' > "$R/never/checks"; touch -d '10 minutes ago' "$R/never"; loop > /dev/null
 ok "a worker that never started too" "$(ls "$R")" ""
 has "a finished run can't act" "$(FIXUS_INSIDE_RUN=$R/gone "$F" home restart app 2>&1)" "this run has ended"
-loopconf 'standby.for = "main"'; rm "$S/attempts"; n=$(runs)
-"$F" home beat main; has "standby waits" "$(loop)" "main is on duty"; ok "without the agent" "$(runs)" "$n"
+printf '#!/bin/sh\necho "$@" > "%s/beat"\n' "$T" > "$T/beat.sh"; chmod +x "$T/beat.sh"; loopconf 'standby.for = "main"' "heartbeat = \"$T/beat.sh\""; rm "$S/attempts"; n=$(runs)
+"$F" home beat main; has "standby waits" "$(loop)" "main is on duty"; ok "without the agent" "$(runs)" "$n"; ok "and is alive" "$(cat "$T/beat")" "true"
+loopconf 'standby.for = "main"'
 touch -d '1 hour ago' "$S/host/controllers/main"; loop > /dev/null; ok "and takes over" "$(runs)" $((n + 1))
 loopconf 'standby.beat_to = ["home"]' 'standby.name = "main"'; loop > /dev/null
 has "the main one tells it is alive" "$(act controllers)" "main 0"; loopconf

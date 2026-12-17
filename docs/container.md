@@ -45,6 +45,13 @@ podman exec fixus fixus doctor
 
 Anyone who can open the socket can use the actions, as the agent or as you. Only your own user can.
 
+On a server you may want the rules in `/etc/fixus`, owned by root, as `fixus host add` makes them. Use system units
+in `/etc/systemd/system` then: in the socket, `SocketUser=` is the account that runs the container; in the service,
+`User=` is the one that does the work, and `ExecStart=/usr/local/lib/fixus/fixus __answer --root` refuses rules that aren't root's.
+
+Two containers on two machines work as a pair: see [A standby](remote-host.md#a-standby). Set `HostName=` in the
+container, since the default name changes.
+
 ## With gVisor
 
 Normally a container shares the kernel of the machine. With [gVisor](https://gvisor.dev) it gets one of its own,

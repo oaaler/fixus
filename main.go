@@ -50,11 +50,13 @@ func run(name string, args []string) int {
 		case "__host": // asked by a script, see assets/lib.sh
 			return host.Helper(args[1:])
 		case "__answer": // one command from a container, on a socket that systemd accepted
+			// With --root the rules must be root's, as for a command over SSH.
+			strict := len(args) > 1 && args[1] == "--root"
 			c, err := net.FileConn(os.Stdin)
 			if err != nil {
 				return report(err)
 			}
-			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int { return host.Run(args, false, out, errOut) }))
+			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int { return host.Run(args, strict, out, errOut) }))
 		case "__get":
 			if len(args) != 2 {
 				return 2

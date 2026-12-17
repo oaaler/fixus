@@ -35,6 +35,12 @@ for = "home"
 after = "20m"
 ```
 
+The standby's `heartbeat` runs while it waits too, so you notice when it stops working. Give it a check of its own.
+
+A good pair is a machine that is sometimes off, with the standby on a server that is always on. The standby can
+only fix the hosts it reaches itself. Leave out the failures that just mean the other one is off with
+`skip_checks`, which matches on "name: error".
+
 If both are active for a moment, that's fine: each host allows one change at a time and one restart per problem.
 `fixus <host> controllers` shows who was heard from, and when.
 

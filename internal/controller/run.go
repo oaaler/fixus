@@ -131,6 +131,7 @@ func Run(args []string) (int, error) {
 	defer lock.Close()
 	if !c.onDuty() {
 		fmt.Println(c.Standby.For + " is on duty")
+		c.heartbeat("true") // waiting is fine too
 		return 0, nil
 	}
 	work, err = r.run()
