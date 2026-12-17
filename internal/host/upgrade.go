@@ -76,7 +76,7 @@ func job(h *Host, args []string) error {
 	if strings.HasPrefix(state, "running") && exec.Command("systemctl", "is-active", "-q", jobName(args[0])).Run() != nil {
 		state = "failed: stopped before it finished (" + state + ")"
 	}
-	h.say("status: %s\n%s", state, strings.Join(sys.Last(sys.Lines(filepath.Join(logDir, args[0]+".log")), 25), "\n"))
+	h.say("%s", strings.Join(append([]string{"status: " + state}, sys.Last(sys.Lines(filepath.Join(logDir, args[0]+".log")), 25)...), "\n"))
 	return nil
 }
 
