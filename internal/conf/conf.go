@@ -2,6 +2,7 @@
 package conf
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -75,8 +76,14 @@ func Dir() string {
 func State() string {
 	return filepath.Join(env("XDG_STATE_HOME", filepath.Join(Home(), ".local/state")), "fixus")
 }
+
+// Runtime has the locks and running work. A second fixus with its own config folder doesn't share them.
 func Runtime() string {
-	return filepath.Join(env("XDG_RUNTIME_DIR", fmt.Sprintf("/run/user/%d", os.Getuid())), "fixus")
+	name := "fixus"
+	if dir := os.Getenv("FIXUS_CONFIG_DIR"); dir != "" {
+		name += fmt.Sprintf("-%x", sha256.Sum256([]byte(filepath.Clean(dir))))[:9]
+	}
+	return filepath.Join(env("XDG_RUNTIME_DIR", fmt.Sprintf("/run/user/%d", os.Getuid())), name)
 }
 
 // Path makes "~/x" and paths relative to the config folder absolute.
