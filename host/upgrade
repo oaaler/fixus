@@ -5,6 +5,7 @@
 # Log: /var/log/fixctl/<component>.log, result: <component>.status
 set -uo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=${HOME:-/root}   # a systemd job has none
 here=$(dirname "$(readlink -f "$0")")
 (( EUID == 0 )) || { echo "run as root (fixer-actions upgrade does this)" >&2; exit 2; }
 # shellcheck source=host/lib.sh

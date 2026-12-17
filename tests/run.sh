@@ -128,7 +128,7 @@ X
 IMAGE=example/app UNITS=(app) DB=(app-db u d) READY_TIMEOUT=1
 ready() { ! grep -q ':2.0.0' "$T/repo/app.container"; }
 X
-    up() { unshare -r "$T/host/upgrade" "$@" > /dev/null 2>&1; cat "$T/log/app.status"; }
+    up() { env -u HOME GIT_CONFIG_GLOBAL=/dev/null unshare -r "$T/host/upgrade" "$@" > /dev/null 2>&1; cat "$T/log/app.status"; }
     image() { cat "$T/repo/app.container"; }
     has "bad version" "$(up app 'latest')" "doesn't look like a version"
     has "older version" "$(up app 0.9.0)" "not newer"
