@@ -6,7 +6,7 @@ runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/fixus
 
 declare -A HOSTS=()                    # name -> "local" or "user@host[:port]"
 SECRETS=$config_dir/secrets.env        # sops + age encrypted; see lib/secrets.sh
-SSH_KEY=$runtime/ssh.key               # written here (memory only) from FIXUS_SSH_KEY_B64 in the secrets
+SSH_KEY=                               # a key file of your own, instead of FIXUS_SSH_KEY_* in the secrets
 KNOWN_HOSTS=$HOME/.ssh/known_hosts
 MONITOR=gatus                          # a name in monitors/, or a path
 NOTIFIER=stdout                        # a name in notifiers/, or a path
@@ -43,15 +43,23 @@ problem_ids() {  # of the checks in current-checks: 8 hex digits each, joined by
     while IFS= read -r c; do out+=.$(sha256sum <<< "$c" | cut -c1-8); done < "$state/current-checks"
     echo "${out#.}"
 }
-need_ssh_key() {
-    [[ -r $SSH_KEY ]] && return
+key_name() { local n=${1^^}; echo "FIXUS_SSH_KEY_${n//-/_}_B64"; }
+ssh_key_for() {  # <host>: sets key to a file; a key in the secrets is written to memory only
+    local name; name=$(key_name "$1")
+    key=${SSH_KEY:-$runtime/ssh-$1.key}
+    [[ -r $key ]] && return
+    [[ -z $SSH_KEY ]] || { echo "can't read SSH_KEY=$SSH_KEY" >&2; return 1; }
     load_secrets "$SECRETS" || return 1
-    [[ -n ${FIXUS_SSH_KEY_B64:-} ]] || { echo "no SSH key at $SSH_KEY, and no FIXUS_SSH_KEY_B64 in $SECRETS" >&2; return 1; }
-    (umask 077; mkdir -p "$runtime"; base64 -d <<< "$FIXUS_SSH_KEY_B64" > "$SSH_KEY")
+    [[ -n ${!name:-} ]] || name=FIXUS_SSH_KEY_B64   # one key for every host
+    [[ -n ${!name:-} ]] || { echo "no SSH key for $1 in $SECRETS (fixus host add makes one)" >&2; return 1; }
+    (umask 077; mkdir -p "$runtime"; base64 -d <<< "${!name}" > "$key")
 }
 plugin() {  # <folder> <name or path> -> path of an executable
     local p=$2; [[ $p == */* ]] || p=$root/$1/$2.sh
     [[ -x $p ]] || die "no such ${1%s}: $2 ($p)"
     echo "$p"
 }
-run_monitor() { local p; p=$(plugin monitors "$MONITOR") || return 2; "$p" "$@"; }
+run_monitor() {  # in a subshell: the secrets stay with the monitor
+    local p; p=$(plugin monitors "$MONITOR") || return 2
+    (load_secrets "$SECRETS" 2>/dev/null; exec "$p" "$@")
+}

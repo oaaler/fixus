@@ -1,6 +1,8 @@
 #!/bin/bash
 # fixus: let Claude fix failing checks. Also the only command that Claude may run.
 #   fixus run                      one round: monitor, Claude, fix, notify (from a timer); --dry-run, --fake
+#   fixus init                     set up this machine, step by step
+#   fixus host add <name> <user@host[:port]>   set up another machine
 #   fixus <host> <action> [args]   run an action on a host ("fixus <host> help" lists them)
 #   fixus monitor [--all]          what the monitoring says is failing
 #   fixus hosts                    the hosts in your config
@@ -14,15 +16,15 @@ root=$(dirname "$(dirname "$(readlink -f "$0")")")
 source "$root/lib/common.sh"
 
 run_on() {  # <host> <action> [args]
-    local host=$1 dest port=22; shift
+    local host=$1 dest key port=22; shift
     dest=${HOSTS[$host]}
     # Inside a run, the host is told which problems this is about, so it can apply its limits.
     if [[ -n ${FIXUS_INSIDE_RUN:-} ]]; then set -- "@$(problem_ids)" "$@"; fi
     if [[ $dest == local ]]; then "$root/host/fixus-host" "$@"; return; fi
     [[ $dest == *:* ]] && { port=${dest##*:}; dest=${dest%:*}; }
-    need_ssh_key || return 2
+    ssh_key_for "$host" || return 2
     # -F /dev/null: your own SSH config and keys are never used
-    ssh -F /dev/null -i "$SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+    ssh -F /dev/null -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
         -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS" -p "$port" "$dest" "$@"
 }
 
@@ -65,10 +67,11 @@ doctor() {
 }
 
 case ${1:-help} in
-    help|-h|--help) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    help|-h|--help) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
-case $1 in run|pause|resume) [[ -z ${FIXUS_INSIDE_RUN:-} ]] || die "refused: not from inside a run" ;; esac
+case $1 in run|pause|resume|init|host) [[ -z ${FIXUS_INSIDE_RUN:-} ]] || die "refused: not from inside a run" ;; esac
 [[ $1 != run ]] || exec "$root/lib/run" "${@:2}"
+[[ $1 != init && $1 != host ]] || exec "$root/lib/setup" "$@"
 load_config
 case $1 in
     monitor) shift; run_monitor "$@" ;;

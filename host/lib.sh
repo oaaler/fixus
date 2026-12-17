@@ -12,7 +12,10 @@ SERVICE_USER=                     # owner of the user units, when that isn't the
 SYSTEM_UNITS=()                   # system services that may be restarted (needs passwordless sudo)
 USER_UNITS=()                     # user services that may be restarted, besides the quadlets
 ALLOW_QUADLETS=yes                # may every quadlet-generated user unit be restarted?
-NO_RESTART='^(.*-postgres(ql)?|.*-db)$'   # regex: never started or restarted
+ENGINE=podman                     # or docker; then containers are units too
+ALLOW_COMPOSE=yes                 # docker: may every Compose container be restarted?
+CONTAINERS=()                     # docker: other containers that may be restarted
+NO_RESTART='^(.*[-_])?(postgres(ql)?|db|mariadb|mysql)$'   # regex: never started or restarted
 declare -A ALIASES=()             # name in the monitoring -> unit
 declare -A HEALTH=()              # name -> local health URL
 declare -A RELOAD=()              # unit -> nginx, prometheus, or a reload_<kind> function of your own
@@ -64,9 +67,35 @@ redact() {
               s/\b(Bearer|Basic)\s+[\w.~+\/=-]{8,}/$1 ***/ig; s{(://[^:/@\s]*:)[^@/\s]+@}{$1***@}g'
 }
 
+engine() { as_user "$ENGINE" "$@"; }
+# Docker: a container is known by its name or its Compose service, so "jellyfin" finds "media-jellyfin-1".
+all_containers=
+[[ $ENGINE != docker ]] || all_containers=$(engine ps -a --format '{{.Names}}\t{{.Label "com.docker.compose.service"}}\t{{.Image}}\t{{.State}}') || true
+container_row() {  # <name> -> name, service, image, state; nothing when unknown
+    [[ $ENGINE == docker ]] || return 0
+    local rows
+    rows=$(awk -F'\t' -v n="$1" '$1 == n' <<< "$all_containers")
+    [[ -n $rows ]] || rows=$(awk -F'\t' -v n="$1" '$2 == n' <<< "$all_containers")
+    if [[ $rows == *$'\n'* ]]; then refuse "$1 is more than one container, use the full name: $(cut -f1 <<< "$rows" | paste -sd' ')"; fi
+    printf '%s' "$rows"
+}
+container_of() { local r; r=$(container_row "$1") || exit 2; if [[ -n $r ]]; then cut -f1 <<< "$r"; else echo "$1"; fi; }
+is_container() { local r; has "$1" "${SYSTEM_UNITS[@]}" "${USER_UNITS[@]}" && return 1; r=$(container_row "$1") || exit 2; [[ -n $r ]]; }
+container_ctl() {  # the systemctl verbs used here, for one container
+    local c; c=$(container_of "$unit")
+    case $1 in
+        is-active) case $(engine inspect -f '{{.State.Status}}' "$c") in running) echo active ;; restarting) echo activating ;; *) echo inactive ;; esac ;;
+        status) engine inspect -f '{{.Name}} ({{.Config.Image}}): {{.State.Status}}{{if .State.Health}}, {{.State.Health.Status}}{{end}}; started {{.State.StartedAt}}, finished {{.State.FinishedAt}}, exit code {{.State.ExitCode}}, out of memory {{.State.OOMKilled}}, restarts {{.RestartCount}} {{.State.Error}}' "$c" ;;
+        start|restart) engine "$1" "$c" > /dev/null ;;
+    esac
+}
+
 is_system() { has "$1" "${SYSTEM_UNITS[@]}"; }
 may_touch() {
     is_system "$1" || has "$1" "${USER_UNITS[@]}" && return 0
+    if is_container "$1"; then
+        has "$1" "${CONTAINERS[@]}" || { [[ $ALLOW_COMPOSE == yes && -n $(container_row "$1" | cut -f2) ]]; }; return
+    fi
     [[ $ALLOW_QUADLETS == yes && $(as_user systemctl --user show -p FragmentPath --value "$1.service" 2>/dev/null) == */systemd/generator/* ]]
 }
 unit=
@@ -75,13 +104,22 @@ want_unit() {  # <name>: sets $unit to one this host allows
     unit=${1%.service}; unit=${ALIASES[$unit]:-$unit}
     may_touch "$unit" || refuse "$unit is not a unit fixus may touch (see 'units')"
 }
-may_start() { [[ -n $NO_RESTART && $unit =~ $NO_RESTART ]] && refuse "$unit is never started or restarted by fixus"; return 0; }
-uctl() { if is_system "$unit"; then sudo -n systemctl "$@"; else as_user systemctl --user "$@"; fi; }
+may_start() {
+    local row name
+    row=$(container_row "$unit")
+    for name in "$unit" "$(cut -f1 <<< "$row")" "$(cut -f2 <<< "$row")"; do
+        if [[ -n $NO_RESTART && -n $name && $name =~ $NO_RESTART ]]; then refuse "$unit is never started or restarted by fixus"; fi
+    done
+    # A database container can have any name, so its image counts too.
+    if [[ $(cut -f3 <<< "$row") =~ (^|/)[^/]*(postgres|postgis|timescale|mariadb|mysql|mongo)[^/]*$ ]]; then refuse "$unit is a database: never started or restarted by fixus"; fi
+}
+uctl() { if is_container "$unit"; then container_ctl "$@"; elif is_system "$unit"; then sudo -n systemctl "$@"; else as_user systemctl --user "$@"; fi; }
 
 sys_journal() { if [[ $LOG_WITH_SUDO == yes ]]; then sudo -n journalctl "$@"; else journalctl "$@"; fi; }
 show_logs() {  # <unit> <lines>: any service, since reading is harmless
     local u=${1%.service}; u=${ALIASES[$u]:-$u}
     if [[ $u == kernel ]]; then sys_journal -k -n "$2" --no-pager
+    elif is_container "$u"; then engine logs --timestamps --tail "$2" "$(container_of "$u")" 2>&1
     elif ! is_system "$u" && as_user systemctl --user cat "$u.service" >/dev/null 2>&1; then
         as_user journalctl --user -u "$u.service" -n "$2" --no-pager
     elif systemctl cat "$u.service" >/dev/null 2>&1; then sys_journal -u "$u.service" -n "$2" --no-pager

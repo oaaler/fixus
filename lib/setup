@@ -1,0 +1,112 @@
+#!/bin/bash
+# "fixus init" and "fixus host add": guided setup. Answers are read from stdin.
+set -euo pipefail
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+# shellcheck source=lib/common.sh
+source "$root/lib/common.sh"
+conf=$config_dir/fixus.conf
+mkdir -p "$runtime"; chmod 700 "$runtime"
+
+ask() {  # <question> <default> -> answer
+    local a; read -r -p "$1${2:+ [$2]}: " a || true
+    echo "${a:-$2}"
+}
+ask_secret() {  # <KEY> <question>
+    local v; read -r -s -p "$2 (empty to skip): " v || true; echo >&2
+    [[ -z $v ]] || save_secret "$SECRETS" "$1" <<< "$v"
+}
+
+init() {
+    local url kind var all rc=0
+    [[ ! -e $conf ]] || die "$conf exists already. Edit it, or remove it to start over. Another machine: fixus host add"
+    mkdir -p "$config_dir"
+    kind=$(ask "Monitoring (gatus, uptime-kuma, alertmanager)" gatus)
+    plugin monitors "$kind" > /dev/null
+    case $kind in
+        gatus) var=GATUS_URL url=http://127.0.0.1:8080 ;;
+        uptime-kuma) var=KUMA_URL url=http://127.0.0.1:3001; ask_secret KUMA_API_KEY "Uptime Kuma API key" ;;
+        alertmanager) var=ALERTMANAGER_URL url=http://127.0.0.1:9093 ;;
+        *) die "for your own monitor, copy examples/fixus.conf to $conf" ;;
+    esac
+    url=$(ask "Its address" "$url")
+    [[ $url =~ ^https?://[][A-Za-z0-9._:/-]+$ ]] || die "that isn't an address"
+    export "$var=${url%/}"; MONITOR=$kind
+    all=$(run_monitor --all) || rc=$?
+    if (( rc == 2 )); then echo "  No answer there. Saved anyway; check it with: fixus monitor"; else echo "  It answers: $(grep -c . <<< "$all" || true) checks."; fi
+    NOTIFIER=$(ask "Notifications (stdout, pushover, ntfy)" stdout)
+    plugin notifiers "$NOTIFIER" > /dev/null
+    local ntfy=
+    case $NOTIFIER in
+        pushover) ask_secret PUSHOVER_APP_TOKEN "Pushover app token"; ask_secret PUSHOVER_USER_KEY "Pushover user key" ;;
+        ntfy) ntfy=$(ask "ntfy topic address" ""); [[ $ntfy =~ ^https?://[A-Za-z0-9._:/-]+$ ]] || die "that isn't an address" ;;
+    esac
+    ask_secret CLAUDE_CODE_OAUTH_TOKEN "Claude token from 'claude setup-token', or empty to use your own login"
+    cat > "$conf" <<EOF
+# Every setting is in examples/fixus.conf and lib/common.sh. Plain bash.
+HOSTS=([home]=local)
+MONITOR=$kind
+export $var=${url%/}
+NOTIFIER=$NOTIFIER
+${ntfy:+export NTFY_URL=$ntfy}
+WEB_DOMAINS=(github.com)        # sites Claude may read, such as release notes
+EOF
+    echo; echo "Wrote $conf. On this machine fixus may restart:"
+    "$root/bin/fixus" home units | sed 's/^/  /' || true
+    cat <<EOF
+
+It starts in watch mode: Claude only tells you what it would do. Change MODE in $config_dir/host.conf
+when you trust it. What you would do yourself goes in $config_dir/runbook.md.
+
+  fixus doctor
+  fixus run --dry-run --fake "Media / Jellyfin: status 502"
+  systemctl --user enable --now fixus.timer
+EOF
+}
+
+host_add() {  # <name> <destination>
+    local name=$1 dest=$2 port target dir pub options user hostname
+    [[ $name =~ ^[a-z][a-z0-9-]*$ ]] || die "a host name has only a-z, 0-9 and -"
+    case $name in run|init|host|hosts|monitor|needs|history|pause|resume|doctor|version|help) die "'$name' is a fixus command, pick another name" ;; esac
+    load_config
+    [[ -z $SSH_KEY ]] || die "fixus.conf sets SSH_KEY; remove that so every host gets its own key"
+    options=(-o ControlMaster=auto -o ControlPath="$runtime/cm-%C" -o ControlPersist=60)
+    if [[ $dest =~ ^(.+):([0-9]+)$ ]]; then dest=${BASH_REMATCH[1]}; options+=(-p "${BASH_REMATCH[2]}"); fi
+    [[ $dest =~ ^[A-Za-z0-9_][A-Za-z0-9_.@-]*$ ]] || die "usage: fixus host add <name> <user@host[:port]>"
+    remote() { ssh "${options[@]}" "$@"; }
+    # Your own SSH settings may have an alias; fixus itself doesn't read them.
+    user=$(ssh -G "${options[@]}" "$dest" | awk '$1 == "user" { print $2; exit }')
+    hostname=$(ssh -G "${options[@]}" "$dest" | awk '$1 == "hostname" { print $2; exit }')
+    port=$(ssh -G "${options[@]}" "$dest" | awk '$1 == "port" { print $2; exit }')
+    target=$user@$hostname:$port
+    [[ -z ${HOSTS[$name]:-} || ${HOSTS[$name]} == "$target" ]] || die "$name is already ${HOSTS[$name]}"
+
+    echo "1. Connecting to $target with your own SSH login"
+    remote "$dest" true
+    echo "2. Installing fixus-host there, owned by root (sudo may ask for your password)"
+    dir=$(tar -C "$root" -c VERSION install.sh examples lib host | remote "$dest" 'd=$(mktemp -d) && tar -x -C "$d" && echo "$d"')
+    [[ $dir =~ ^/[A-Za-z0-9/._-]+$ ]] || die "copying failed"
+    options+=(-t); remote "$dest" "sudo bash $dir/install.sh host; r=\$?; rm -rf $dir; exit \$r"; unset 'options[-1]'
+    echo "3. Making a key that can run only fixus-host"
+    rm -f "$runtime/new.key"{,.pub} "$runtime/ssh-$name.key"
+    ssh-keygen -q -t ed25519 -N '' -C "fixus-$name" -f "$runtime/new.key"
+    pub="restrict,command=\"/usr/local/sbin/fixus-host\" $(< "$runtime/new.key.pub")"
+    base64 -w0 < "$runtime/new.key" | save_secret "$SECRETS" "$(key_name "$name")" || { rm -f "$runtime/new.key"{,.pub}; die "can't save the key in $SECRETS"; }
+    rm -f "$runtime/new.key"{,.pub}
+    # Only adds a line. The first echo is for a file that doesn't end with a newline.
+    remote "$dest" 'umask 077; mkdir -p ~/.ssh; f=~/.ssh/authorized_keys; [ ! -s $f ] || [ -z "$(tail -c1 $f)" ] || echo >> $f; cat >> $f' <<< "$pub"
+    [[ -n ${HOSTS[$name]:-} ]] || printf '%s\n' "HOSTS[$name]=$target" >> "$conf"
+    echo "4. Trying it"
+    "$root/bin/fixus" "$name" units | sed 's/^/   /' || die "$name doesn't answer yet. See docs/remote-host.md"
+    remote -O exit "$dest" 2>/dev/null || true
+    cat <<EOF
+
+$name works, and Claude may read everything there. A new host is in watch mode: to let Claude fix things,
+set MODE=act (or ask) in /etc/fixus/host.conf on $name. The list above is what it could restart.
+EOF
+}
+
+case "${1:-} ${2:-}" in
+    "init "*) init ;;
+    "host add") (( $# == 4 )) || die "usage: fixus host add <name> <user@host[:port]>"; host_add "$3" "$4" ;;
+    *) die "usage: fixus init, or fixus host add <name> <user@host[:port]>" ;;
+esac

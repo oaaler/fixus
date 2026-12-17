@@ -1,0 +1,10 @@
+#!/bin/bash
+echo "docker $*" >> "$CALLS"
+case "$*" in
+    --version) echo "podman fake" ;;
+    *.State}}) printf 'media-web-1\tweb\tnginx:1\trunning\nmedia-db-1\tdb\tcustom:1\trunning\nmedia-store-1\tstore\tdocker.io/library/postgres:16\trunning\nloner\t\tbusybox\trunning\na-twin-1\ttwin\tx\trunning\nb-twin-1\ttwin\tx\trunning\nmedia-bad-1\tbad\tx\texited\n' ;;
+    ps*service*Status}}) printf 'media-web-1\tweb\tUp 2 hours\nloner\t\tUp 1 hour\n' ;;
+    ps*Status}}) printf 'media-web-1\tUp 2 hours\nmedia-bad-1\tExited (1) 3 minutes ago\n' ;;
+    inspect*State.Status}}\ *) echo running ;;
+    logs*) echo "log of ${*: -1}" ;;
+esac

@@ -21,3 +21,26 @@ load_secrets() {  # <file>: export every KEY=value; variables already set win
         [[ -n ${!key:-} ]] || export "$key=$value"
     done <<< "$text"
 }
+age_key() { echo "${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"; }
+save_secret() {  # <file> <KEY>, value on stdin: adds or replaces it; plain text only ever is in memory
+    local value tmp; value=$(cat)
+    [[ -d ${XDG_RUNTIME_DIR:-} ]] || { echo "XDG_RUNTIME_DIR is needed" >&2; return 1; }
+    if [[ ! -e $1 ]]; then
+        if [[ ${ALLOW_PLAIN_SECRETS:-no} == yes ]]; then (umask 077; : > "$1")
+        else
+            command -v sops >/dev/null && command -v age-keygen >/dev/null || { echo "install sops and age first" >&2; return 1; }
+            [[ -r $(age_key) ]] || (umask 077; mkdir -p "$(dirname "$(age_key)")"; age-keygen -o "$(age_key)" 2>/dev/null) || return 1
+            printf '%s=%s\n' "$2" "$value" | (cd / && sops -e --age "$(age-keygen -y "$(age_key)" | paste -sd,)" --input-type dotenv --output-type dotenv /dev/stdin) > "$1.new" &&
+                mv "$1.new" "$1" || { rm -f "$1.new"; return 1; }
+            return
+        fi
+    fi
+    [[ $1 != *.yaml && $1 != *.yml && $1 != *.json ]] || { echo "add $2 to $1 yourself: only env files can be changed here" >&2; return 1; }
+    if is_encrypted "$1"; then   # sops keeps the recipients of the file
+        tmp=$(mktemp -d -p "$XDG_RUNTIME_DIR")
+        printf '#!/bin/bash\n{ grep -v "^$ADD_KEY=" "$1"; printf "%%s=%%s\\n" "$ADD_KEY" "$ADD_VALUE"; } > "$1.add"; cat "$1.add" > "$1"; rm -f "$1.add"\n' > "$tmp/edit"; chmod 700 "$tmp/edit"
+        ADD_KEY=$2 ADD_VALUE=$value TMPDIR=$tmp EDITOR=$tmp/edit SOPS_EDITOR=$tmp/edit SOPS_AGE_KEY_FILE=$(age_key) sops --input-type dotenv --output-type dotenv "$1"
+        set -- "$?"; rm -rf "$tmp"; return "$1"
+    fi
+    tmp=$(grep -v "^$2=" "$1"); (umask 077; { [[ -z $tmp ]] || printf '%s\n' "$tmp"; printf '%s=%s\n' "$2" "$value"; } > "$1")
+}

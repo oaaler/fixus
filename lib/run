@@ -126,7 +126,7 @@ if $dry; then printf '%s\n' "$prompt"; exit 0; fi
 names | awk -v t="$now" -v OFS='\t' '{ print t, $0 }' >> "$state/attempts"
 tail -n 500 "$state/attempts" > "$state/attempts.new" && mv "$state/attempts.new" "$state/attempts"
 load_secrets "$SECRETS" || exit 1
-for d in "${HOSTS[@]}"; do [[ $d == local ]] || { need_ssh_key || exit 1; break; }; done
+for h in "${!HOSTS[@]}"; do [[ ${HOSTS[$h]} == local ]] || ssh_key_for "$h" || true; done   # a host without a key is just unreachable
 names > "$state/current-checks"
 write_metrics "$up" "$n_failing" 1 || true
 

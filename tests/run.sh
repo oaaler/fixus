@@ -62,6 +62,39 @@ hasnt "logs are masked" "$(act logs other 5)" "abc123def456"
 ok "logs of something else" "$(act logs box-1)" "box log of box-1"
 has "unknown log" "$(act logs nope)" "refused: no service"
 
+echo "== docker"
+cp "$C/host.conf" "$T/host.conf.kept"; printf 'ENGINE=docker\nUSER_UNITS=()\nNO_RESTART_LIMIT=()\n' >> "$C/host.conf"
+has "a Compose service is a unit" "$(act restart web)" "restart of web requested"
+has "found by its container name" "$(grep '^docker' "$CALLS")" "docker restart media-web-1"
+has "database by service name" "$(act restart db)" "never started or restarted"
+has "database by container name" "$(act restart media-db-1)" "never started or restarted"
+has "database by image" "$(act restart store)" "is a database"
+has "not from Compose" "$(act restart loner)" "not a unit fixus may touch"
+has "its logs can be read" "$(act logs loner 5)" "log of loner"
+has "two with one name" "$(act restart twin)" "more than one container"
+has "units lists services" "$(act units)" "web "
+hasnt "units leaves out others" "$(act units)" "loner"
+has "failed lists containers" "$(act failed)" "media-bad-1"
+has "start does nothing when running" "$(act start web)" "nothing done"
+echo 'ALLOW_COMPOSE=no' >> "$C/host.conf"; has "Compose can be off" "$(act restart web)" "not a unit"
+echo 'CONTAINERS=(loner)' >> "$C/host.conf"; has "a listed container" "$(act restart loner)" "restart of loner requested"
+cp "$T/host.conf.kept" "$C/host.conf"
+
+echo "== monitors"
+mkdir -p "$T/fakecurl"; printf '#!/bin/bash\ncat > /dev/null; cat "$FAKE/http" 2>/dev/null\n' > "$T/fakecurl/curl"; chmod +x "$T/fakecurl/curl"
+mon() { PATH=$T/fakecurl:$PATH KUMA_URL=http://x ALERTMANAGER_URL=http://x "$T/monitors/$1.sh" "${@:2}" < /dev/null 2>&1; echo "rc $?"; }
+printf 'monitor_status{monitor_id="1",monitor_name="Wiki",monitor_type="http"} 1\nmonitor_status{monitor_id="2",monitor_name="My \\"DB\\"",monitor_type="port"} 0\n' > "$T/http"
+ok "kuma: failing" "$(mon uptime-kuma)" 'My \"DB\": down
+rc 1'
+has "kuma: all" "$(mon uptime-kuma --all)" "ok    Wiki"
+echo 'monitor_status{monitor_name="Wiki"} 1' > "$T/http"; ok "kuma: fine" "$(mon uptime-kuma)" "rc 0"
+echo 'login page' > "$T/http"; has "kuma: wrong answer is not fine" "$(mon uptime-kuma)" "rc 2"
+echo '[{"labels":{"alertname":"Disk full","instance":"vps:9100"},"annotations":{"summary":"90 %\nused"}}]' > "$T/http"
+ok "alertmanager: firing" "$(mon alertmanager)" "Disk full / vps:9100: 90 % used
+rc 1"
+echo '[]' > "$T/http"; ok "alertmanager: fine" "$(mon alertmanager)" "rc 0"
+rm "$T/http"; echo 'x' > "$T/http"; has "alertmanager: wrong answer is not fine" "$(mon alertmanager)" "rc 2"
+
 echo "== host rules"
 conf() { sed -i '/^MODE=/d; /^MAX_CHANGES/d' "$C/host.conf"; [[ -z ${1:-} ]] || echo "$1" >> "$C/host.conf"; }
 P=@aaaaaaaa.bbbbbbbb
@@ -215,7 +248,21 @@ else echo "(user namespaces are off: upgrades not tested)"; fi
 
 echo "== install"
 (export HOME=$T/new XDG_CONFIG_HOME=$T/new/.config; mkdir -p "$HOME"; "$repo/install.sh") > "$T/install.log" 2>&1
-has "installed fixus works" "$(HOME=$T/new XDG_CONFIG_HOME=$T/new/.config "$T/new/.local/bin/fixus" hosts 2>&1)" "home"
+setup() { (unset SOPS_AGE_KEY_FILE; export HOME=$T/new XDG_CONFIG_HOME=$T/new/.config XDG_STATE_HOME=$T/new/state; "$T/new/.local/bin/fixus" "$@" 2>&1); }
+has "before setup" "$(setup doctor)" "no config"
+has "setup refuses a bad address" "$(printf 'gatus\nnot an address\n' | setup init)" "isn't an address"
+if command -v sops age-keygen > /dev/null; then
+    has "guided setup" "$(printf 'gatus\nhttp://127.0.0.1:1/\npushover\nmy app\nuser=1\n\n' | setup init)" "watch mode"
+    hasnt "its secrets are encrypted" "$(cat "$T/new/.config/fixus/secrets.env")" "my app"
+    ok "and complete" "$(SOPS_AGE_KEY_FILE=$T/new/.config/sops/age/keys.txt sops -d "$T/new/.config/fixus/secrets.env" 2>/dev/null)" "$(sed 's/^ *//' <<< "PUSHOVER_APP_TOKEN=my app
+PUSHOVER_USER_KEY=user=1")"
+else echo "skipped: no sops and age"; printf 'gatus\nhttp://127.0.0.1:1\nstdout\n\n' | setup init > /dev/null; fi
+has "installed fixus works" "$(setup hosts)" "home"
+has "setup won't overwrite" "$(setup init < /dev/null)" "exists already"
+has "new hosts only watch" "$(cat "$T/new/.config/fixus/host.conf")" "MODE=watch"
+has "host name can't be a command" "$(setup host add history me@x)" "pick another name"
+has "bad destination" "$(setup host add vps '-oProxyCommand=x')" "usage"
+has "Claude can't add hosts" "$(FIXUS_INSIDE_RUN=1 setup host add vps me@x)" "refused"
 mkdir -p "$T/old/.local/bin"; echo mine > "$T/old/.local/bin/fixus"
 has "another fixus is not replaced" "$(HOME=$T/old XDG_CONFIG_HOME=$T/old/.config "$repo/install.sh" 2>&1)" "not replacing"
 ok "and is still there" "$(cat "$T/old/.local/bin/fixus")" mine

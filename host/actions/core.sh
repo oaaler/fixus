@@ -24,6 +24,9 @@ action_units() {
     for u in "${SYSTEM_UNITS[@]}"; do printf '%-28s %s (system)\n' "$u" "$(systemctl is-active "$u" || true)"; done
     as_user systemctl --user list-units --all --type=service --no-legend --plain | awk '{ print $1, $3, $4 }' |
         while read -r u a s; do u=${u%.service}; if may_touch "$u"; then printf '%-28s %s/%s\n' "$u" "$a" "$s"; fi; done
+    [[ $ENGINE == docker ]] || return 0
+    engine ps -a --format '{{.Names}}\t{{.Label "com.docker.compose.service"}}\t{{.Status}}' |
+        while IFS=$'\t' read -r u s a; do if may_touch "$u"; then printf '%-28s %s (container%s)\n' "${s:-$u}" "$a" "${s:+ $u}"; fi; done
 }
 action_status() { want_unit "${1:-}"; { uctl status --no-pager -n 20 "$unit.service" || true; } | redact; }
 action_logs() { [[ -n ${1:-} ]] || refuse "which unit?"; show_logs "$1" "$(lines "${2:-}")" | redact; }
@@ -34,6 +37,8 @@ action_logs_grep() {
 action_failed() {
     echo "user:";   as_user systemctl --user --failed --no-legend --plain
     echo "system:"; systemctl --failed --no-legend --plain
+    [[ $ENGINE == docker ]] || return 0
+    echo "containers:"; engine ps -a --format '{{.Names}}\t{{.Status}}' | grep -E 'unhealthy|Restarting|Dead|Exited \([^0]' || true
 }
 action_health() {
     local resp
@@ -42,8 +47,8 @@ action_health() {
     resp=$(curl -sS -m 15 -w '\n%{http_code}' "${HEALTH[$1]}" 2>&1 || true)
     echo "HTTP ${resp##*$'\n'}"; head -c 400 <<< "${resp%$'\n'*}"
 }
-action_ps() { as_user podman ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'; }
-action_stats() { as_user podman stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'; }
+action_ps() { engine ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'; }
+action_stats() { engine stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'; }
 action_df() { df -h -x tmpfs -x devtmpfs -x overlay -x efivarfs; }
 action_free() { free -h; uptime; }
 action_wait() { local s=${1:-30}; [[ $s =~ ^[0-9]{1,3}$ ]] && (( 10#$s <= 120 )) || s=30; sleep "$((10#$s))"; echo "waited ${s}s"; }
@@ -84,14 +89,14 @@ action_reload() {
 reload_nginx() {
     local src
     # A single mounted file: after an edit that replaces it, the container still has the old one.
-    src=$(as_user podman inspect "$1" --format '{{range .Mounts}}{{if eq .Destination "/etc/nginx/nginx.conf"}}{{.Source}}{{end}}{{end}}')
-    if [[ -n $src ]] && ! as_user podman exec "$1" cat /etc/nginx/nginx.conf | as_user cmp -s "$src" -; then
+    src=$(engine inspect "$(container_of "$1")" --format '{{range .Mounts}}{{if eq .Destination "/etc/nginx/nginx.conf"}}{{.Source}}{{end}}{{end}}')
+    if [[ -n $src ]] && ! engine exec "$(container_of "$1")" cat /etc/nginx/nginx.conf | as_user cmp -s "$src" -; then
         refuse "the config on disk is newer than the one in the container; that needs a restart"
     fi
-    as_user podman exec "$1" nginx -t && as_user podman exec "$1" nginx -s reload
+    engine exec "$(container_of "$1")" nginx -t && engine exec "$(container_of "$1")" nginx -s reload
 }
 reload_prometheus() {   # needs --web.enable-lifecycle and HEALTH[<unit>]
     local base; base=$(grep -oE '^https?://[^/]+' <<< "${HEALTH[$1]:-}") || refuse "set HEALTH[$1] first"
-    as_user podman exec "$1" promtool check config /etc/prometheus/prometheus.yml >/dev/null || refuse "the Prometheus config has errors"
+    engine exec "$(container_of "$1")" promtool check config /etc/prometheus/prometheus.yml >/dev/null || refuse "the Prometheus config has errors"
     curl -fsS -m 30 -X POST "$base/-/reload"
 }
