@@ -5,8 +5,8 @@ set -uo pipefail
 repo=$(dirname "$(dirname "$(readlink -f "$0")")")
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export HOME=$T/home XDG_CONFIG_HOME=$T/home/.config XDG_STATE_HOME=$T/state XDG_RUNTIME_DIR=$T/run CALLS=$T/calls FAKE=$T
-unset FIXCTL_CONFIG_DIR SSH_ORIGINAL_COMMAND CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY SOPS_AGE_KEY_FILE
-C=$XDG_CONFIG_HOME/fixctl S=$XDG_STATE_HOME/fixctl
+unset FIXUS_CONFIG_DIR SSH_ORIGINAL_COMMAND CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY SOPS_AGE_KEY_FILE
+C=$XDG_CONFIG_HOME/fixus S=$XDG_STATE_HOME/fixus
 mkdir -p "$C"/{actions.d,in-use.d} "$T"/{bin,run,state}; : > "$CALLS"
 cp "$repo"/tests/stubs/* "$T/bin/"; chmod +x "$T"/bin/*
 export PATH=$T/bin:$PATH
@@ -15,11 +15,11 @@ ok() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failed=$((failed + 1))
 has() { if [[ $2 == *"$3"* ]]; then pass=$((pass + 1)); else failed=$((failed + 1)); printf 'FAIL %s\n  want: ...%s...\n  got:  %s\n' "$1" "$3" "$2"; fi; }
 hasnt() { if [[ $2 != *"$3"* ]]; then pass=$((pass + 1)); else failed=$((failed + 1)); printf 'FAIL %s\n  unexpected: %s\n  got: %s\n' "$1" "$3" "$2"; fi; }
 
-# fixer-actions sets its own PATH; the copy used here looks at the fakes first
+# fixus-host sets its own PATH; the copy used here looks at the fakes first
 cp -R "$repo"/{bin,lib,host,monitors,notifiers,prompts} "$T/"  2>/dev/null
 cp "$repo"/tests/stubs/* "$T/bin/"; chmod +x "$T"/bin/*
-sed -i "s#^export PATH=#export PATH=$T/bin:#" "$T/host/fixer-actions"
-act() { "$T/host/fixer-actions" "$@" 2>&1; }
+sed -i "s#^export PATH=#export PATH=$T/bin:#" "$T/host/fixus-host"
+act() { "$T/host/fixus-host" "$@" 2>&1; }
 
 cat > "$C/host.conf" <<'X'
 USER_UNITS=(app busy backup app-db)
@@ -77,7 +77,7 @@ if command -v age-keygen >/dev/null && command -v sops >/dev/null; then
 else echo "(sops or age missing: encrypted file not tested)"; fi
 
 echo "== loop"
-cat > "$C/fixctl.conf" <<'X'
+cat > "$C/fixus.conf" <<'X'
 HOSTS=([home]=local)
 MONITOR=$FAKE/bin/monitor
 NOTIFIER=$FAKE/bin/notifier
@@ -85,7 +85,7 @@ NO_RESTART_LIMIT=(backup)
 SKIP_CHECKS='IGNORE_ME'
 X
 echo "my runbook" > "$C/runbook.md"
-loop() { "$T/bin/fixloop" "$@" 2>&1; }
+loop() { "$T/bin/fixus" run "$@" 2>&1; }
 runs() { grep -c '^claude' "$CALLS"; }
 age() { awk -F'\t' -v OFS='\t' -v s="$1" '{ $1 -= s } 1' "$S/$2" > "$T/x"; cp "$T/x" "$S/$2"; }
 restarts() { grep -c -- '--user restart --no-block app.service' "$CALLS"; }
@@ -107,25 +107,27 @@ echo "needs_human" > "$T/verdict"; age 4000 attempts; loop; ok "needs you" "$(ru
 age 4000 attempts; loop; ok "then quiet for a day" "$(runs)" 3
 age 90000 attempts; echo fixed > "$T/verdict"; age 90000 restarts; loop; ok "next day" "$(runs)" 4
 ok "fixed clears the restart limit" "$(wc -l < "$S/restarts")" 0
-has "wishes are counted" "$("$T/bin/fixctl" needs)" "4x app-settings"
+has "wishes are counted" "$("$T/bin/fixus" needs)" "4x app-settings"
 age 4000 attempts; echo needs_human > "$T/verdict"; age 90000 attempts; loop > /dev/null
 p=$(< "$S/metrics.prom")
-has "metrics: runs" "$p" 'fixctl_runs_total{result="needs_human"} 2'
-has "metrics: waiting, with the step" "$p" 'fixctl_check_waiting{check="Apps / App",step="a \"quoted\" test"'
-has "metrics: the loop ran" "$p" "fixctl_loop_last_run_timestamp_seconds 1"
-has "metrics: host" "$p" 'fixctl_host_up{host="home"} 1'
-has "metrics: wishes" "$p" 'fixctl_access_wanted{slug="app-settings",what="read the app settings",why="shows the wrong host"} 5'
-has "metrics: refused action" "$p" 'fixctl_actions_total{host="home",action="restart",outcome="refused"} 2'
-has "history" "$("$T/bin/fixctl" history 1)" "needs_human  Apps / App"
-echo fixed > "$T/verdict"; : > "$T/silent"; age 90000 attempts; loop >/dev/null; has "no result is reported" "$(< "$T/notified")" "fixloop: failed"
-has "unknown host" "$("$T/bin/fixctl" mars restart app 2>&1)" "unknown host"
-has "doctor lists every problem" "$(sed -i 's/^NOTIFIER=.*/NOTIFIER=nope/' "$C/fixctl.conf"; "$T/bin/fixctl" doctor 2>&1)" "host home answers"
+has "metrics: runs" "$p" 'fixus_runs_total{result="needs_human"} 2'
+has "metrics: waiting, with the step" "$p" 'fixus_check_waiting{check="Apps / App",step="a \"quoted\" test"'
+has "metrics: the loop ran" "$p" "fixus_loop_last_run_timestamp_seconds 1"
+has "metrics: host" "$p" 'fixus_host_up{host="home"} 1'
+has "metrics: wishes" "$p" 'fixus_access_wanted{slug="app-settings",what="read the app settings",why="shows the wrong host"} 5'
+has "metrics: refused action" "$p" 'fixus_actions_total{host="home",action="restart",outcome="refused"} 2'
+has "history" "$("$T/bin/fixus" history 1)" "needs_human  Apps / App"
+echo fixed > "$T/verdict"; : > "$T/silent"; age 90000 attempts; loop >/dev/null; has "no result is reported" "$(< "$T/notified")" "fixus: failed"
+has "Claude can't start the loop" "$(FIXUS_INSIDE_RUN=1 "$T/bin/fixus" run --dry-run 2>&1)" "refused"
+has "and is marked as inside one" "$(< "$T/claude-env")" "FIXUS_INSIDE_RUN=1"
+has "unknown host" "$("$T/bin/fixus" mars restart app 2>&1)" "unknown host"
+has "doctor lists every problem" "$(sed -i 's/^NOTIFIER=.*/NOTIFIER=nope/' "$C/fixus.conf"; "$T/bin/fixus" doctor 2>&1)" "host home answers"
 
 echo "== upgrade"
 if unshare -r true 2>/dev/null; then   # looks like root, but isn't
     mkdir -p "$T"/{etc/upgrades.d,log}
-    sed -i -e "s#^export PATH=#export PATH=$T/bin:#" -e "s#/var/log/fixctl#$T/log#" "$T/host/upgrade"
-    sed -i "s#/etc/fixctl#$T/etc#g" "$T/host/lib.sh"
+    sed -i -e "s#^export PATH=#export PATH=$T/bin:#" -e "s#/var/log/fixus#$T/log#" "$T/host/upgrade"
+    sed -i "s#/etc/fixus#$T/etc#g" "$T/host/lib.sh"
     git init -q --bare -b main "$T/remote.git"; git clone -q "$T/remote.git" "$T/repo" 2>/dev/null
     g() { git -C "$T/repo" "$@"; }
     g config user.name t; g config user.email t@example.com; g checkout -q -B main
@@ -159,8 +161,8 @@ else echo "(user namespaces are off: upgrades not tested)"; fi
 
 echo "== install"
 (export HOME=$T/new XDG_CONFIG_HOME=$T/new/.config; mkdir -p "$HOME"; "$repo/install.sh") > "$T/install.log" 2>&1
-has "installed fixctl works" "$(HOME=$T/new XDG_CONFIG_HOME=$T/new/.config "$T/new/.local/bin/fixctl" hosts 2>&1)" "home"
-mkdir -p "$T/old/.local/bin"; echo mine > "$T/old/.local/bin/fixctl"
-has "another fixctl is not replaced" "$(HOME=$T/old XDG_CONFIG_HOME=$T/old/.config "$repo/install.sh" 2>&1)" "not replacing"
-ok "and is still there" "$(cat "$T/old/.local/bin/fixctl")" mine
+has "installed fixus works" "$(HOME=$T/new XDG_CONFIG_HOME=$T/new/.config "$T/new/.local/bin/fixus" hosts 2>&1)" "home"
+mkdir -p "$T/old/.local/bin"; echo mine > "$T/old/.local/bin/fixus"
+has "another fixus is not replaced" "$(HOME=$T/old XDG_CONFIG_HOME=$T/old/.config "$repo/install.sh" 2>&1)" "not replacing"
+ok "and is still there" "$(cat "$T/old/.local/bin/fixus")" mine
 echo "$pass passed, $failed failed"; (( failed == 0 ))

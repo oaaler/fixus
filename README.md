@@ -1,21 +1,23 @@
-# fixctl
+# fixus
 
-**Let Claude fix your homelab when the monitoring goes red, without giving it a shell.**
+**Fixes failing Gatus checks with Claude, without giving it a shell.**
+
+*Fixus* is Latin for "fixed in place", and nearly rhymes with status.
 
 A timer asks your monitoring what is failing. If something stays broken, headless
 [Claude Code](https://code.claude.com/docs) reads the logs, finds the cause and tries a fix. Its only
-command is `fixctl`, which can do exactly what you listed and nothing else. You get one message saying what
+command is `fixus`, which can do exactly what you listed and nothing else. You get one message saying what
 happened.
 
 ```mermaid
 flowchart LR
-    M[Monitoring<br/>Gatus] -->|failing twice| L[fixloop<br/>timer]
+    M[Monitoring<br/>Gatus] -->|failing twice| L[fixus run<br/>timer]
     L --> C[Claude<br/>headless]
-    C -->|only command| F[fixctl]
+    C -->|only command| F[fixus]
     F --> H1[this machine]
     F -->|restricted SSH key| H2[other hosts]
     C -->|fixed / needs you| N[Notification]
-    C -.->|what it was missing| W[fixctl needs]
+    C -.->|what it was missing| W[fixus needs]
 ```
 
 ## What it does
@@ -24,7 +26,7 @@ flowchart LR
 - **Gentlest fix first.** Reload, start, restart, in that order. A restart is refused while the app is in
   use, and when it already failed to fix the same problem.
 - **Upgrades with a way back.** Dump the database, upgrade, wait for health, roll back if it stays unhealthy.
-- **Tells you what it lacked.** `fixctl needs` lists the access that would have helped. It can't grant
+- **Tells you what it lacked.** `fixus needs` lists the access that would have helped. It can't grant
   itself any.
 - **Secrets stay encrypted.** Tokens are read from a sops + age file and never reach Claude.
 
@@ -37,14 +39,14 @@ You need Linux with systemd, bash, `jq`, `curl`, [Claude Code](https://code.clau
 are picked up automatically; other systemd services work when you list them.
 
 ```sh
-git clone https://github.com/oaaler/fixctl && cd fixctl
+git clone https://github.com/oaaler/fixus && cd fixus
 ./install.sh
-$EDITOR ~/.config/fixctl/fixctl.conf    # your hosts and your Gatus URL
-$EDITOR ~/.config/fixctl/host.conf      # what may be restarted here
-$EDITOR ~/.config/fixctl/runbook.md     # what you would do yourself, one line per check
-fixctl doctor
-fixloop --dry-run --fake "Media / Jellyfin: status 502"    # shows the prompt, changes nothing
-systemctl --user enable --now fixloop.timer
+$EDITOR ~/.config/fixus/fixus.conf    # your hosts and your Gatus URL
+$EDITOR ~/.config/fixus/host.conf      # what may be restarted here
+$EDITOR ~/.config/fixus/runbook.md     # what you would do yourself, one line per check
+fixus doctor
+fixus run --dry-run --fake "Media / Jellyfin: status 502"    # shows the prompt, changes nothing
+systemctl --user enable --now fixus.timer
 ```
 
 Claude uses your own login, or a token from the [secrets file](docs/secrets.md).
@@ -53,12 +55,13 @@ Claude uses your own login, or a token from the [secrets file](docs/secrets.md).
 
 | Command | |
 |---|---|
-| `fixctl <host> help` | what can be done on a host |
-| `fixctl <host> logs <unit>` | any action, by hand |
-| `fixctl monitor --all` | every check |
-| `fixctl history` | the last runs and what happened |
-| `fixctl needs` | what Claude was missing, most wanted first |
-| `fixctl doctor` | check the setup |
+| `fixus run` | one round, what the timer does |
+| `fixus <host> help` | what can be done on a host |
+| `fixus <host> logs <unit>` | any action, by hand |
+| `fixus monitor --all` | every check |
+| `fixus history` | the last runs and what happened |
+| `fixus needs` | what Claude was missing, most wanted first |
+| `fixus doctor` | check the setup |
 
 ## Extend it
 
@@ -93,4 +96,4 @@ More in [docs/extending.md](docs/extending.md).
 
 `tests/run.sh` runs everything against fake services in a temporary folder.
 
-MIT license. Not affiliated with Anthropic.
+MIT license. Not affiliated with Anthropic or the Gatus project.

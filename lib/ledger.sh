@@ -1,4 +1,4 @@
-# Which unit was restarted for which check. fixloop writes current-checks for the length of a run and
+# Which unit was restarted for which check. fixus writes current-checks for the length of a run and
 # clears a check's entries when it ends as "fixed"; outside a run nothing is limited.
 # shellcheck shell=bash disable=SC2154
 restarted_before() {  # <host/unit>

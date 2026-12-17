@@ -14,6 +14,6 @@ jobs:
           sudo install -m 755 sops /usr/local/bin/sops
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: shellcheck -x -S warning bin/* lib/*.sh host/fixer-actions host/upgrade host/*.sh host/*/*.sh monitors/* notifiers/* install.sh tests/run.sh
+      - run: shellcheck -x -S warning bin/* lib/run lib/*.sh host/fixus-host host/upgrade host/*.sh host/*/*.sh monitors/* notifiers/* install.sh tests/run.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # lets the upgrade tests use unshare
       - run: tests/run.sh

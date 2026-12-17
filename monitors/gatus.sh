@@ -1,9 +1,9 @@
 #!/bin/bash
-# Gatus monitor. Set GATUS_URL in fixctl.conf (export it).
+# Gatus monitor. Set GATUS_URL in fixus.conf (export it).
 # A monitor prints one "name: detail" line per failing check and exits 0 (all fine), 1 (something
 # fails) or 2 (unreachable). With --all it may list every check.
 set -uo pipefail
-: "${GATUS_URL:?export GATUS_URL in fixctl.conf}"
+: "${GATUS_URL:?export GATUS_URL in fixus.conf}"
 get() { curl -fsS -m 15 "$GATUS_URL/api/v1/$1/statuses?pageSize=1" 2>/dev/null; }
 endpoints=$(get endpoints) || { echo "Gatus unreachable at $GATUS_URL" >&2; exit 2; }
 suites=$(get suites) || suites='[]'   # older Gatus versions have no suites

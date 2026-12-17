@@ -1,8 +1,8 @@
 #!/bin/bash
-# fixloop: one round of monitor -> Claude -> fixctl -> notification. Run it from a timer.
-#   fixloop                         one round
-#   fixloop --dry-run               print the prompt; call nobody, change nothing
-#   fixloop --fake "name: error"    pretend this one check is failing (skips the waiting rules)
+# One round of monitor -> Claude -> fixus -> notification, started by "fixus run" from a timer.
+#   fixus run                         one round
+#   fixus run --dry-run               print the prompt; call nobody, change nothing
+#   fixus run --fake "name: error"    pretend this one check is failing (skips the waiting rules)
 set -uo pipefail
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
 # shellcheck source=lib/common.sh
@@ -17,7 +17,7 @@ while (( $# )); do
     case $1 in
         --dry-run) dry=true ;;
         --fake) fake=${2:?--fake needs a check line}; shift ;;
-        *) sed -n '2,5s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+        *) sed -n '3,5s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
     esac
     shift
 done
@@ -84,11 +84,11 @@ for d in "${HOSTS[@]}"; do [[ $d == local ]] || { need_ssh_key || exit 1; break;
 names > "$state/current-checks"
 write_metrics "$up" "$n_failing" 1 || true
 
-allowed=('Bash(fixctl:*)') tools=Bash
+allowed=('Bash(fixus:*)') tools=Bash
 for d in "${WEB_DOMAINS[@]}"; do allowed+=("WebFetch(domain:$d)"); tools=Bash,WebFetch; done
 # Only these variables reach Claude: no notifier tokens, no SSH key.
-keep=(HOME="$HOME" PATH="$root/bin:$PATH" LANG="${LANG:-C.UTF-8}")
-for v in XDG_RUNTIME_DIR XDG_STATE_HOME XDG_CONFIG_HOME FIXCTL_CONFIG_DIR; do [[ -n ${!v:-} ]] && keep+=("$v=${!v}"); done
+keep=(FIXUS_INSIDE_RUN=1 HOME="$HOME" PATH="$root/bin:$PATH" LANG="${LANG:-C.UTF-8}")
+for v in XDG_RUNTIME_DIR XDG_STATE_HOME XDG_CONFIG_HOME FIXUS_CONFIG_DIR; do [[ -n ${!v:-} ]] && keep+=("$v=${!v}"); done
 for v in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY; do [[ -n ${!v:-} ]] && { keep+=("$v=${!v}"); break; }; done
 run=$(date +%Y%m%d-%H%M%S) log=$state/runs/$run.jsonl
 cd "$runtime/work" || exit 1   # outside $HOME, so no personal CLAUDE.md is picked up
@@ -109,7 +109,7 @@ result=$(grep -oE 'RESULT: (fixed|not_fixed|needs_human).*' <<< "$report" | tail
 checks=$(names | paste -sd, | sed 's/,/, /g')
 if [[ -z $result ]]; then
     record failed "claude exit $rc, no result"
-    notify "fixloop: failed" "$checks"$'\n'"claude exit $rc, no result. $(tail -c 300 "$state/runs/$run.err")"
+    notify "fixus: failed" "$checks"$'\n'"claude exit $rc, no result. $(tail -c 300 "$state/runs/$run.err")"
     heartbeat false "claude exit $rc, no RESULT line ($run)"; exit 1
 fi
 word=${result#RESULT: } word=${word%% *}
@@ -127,5 +127,5 @@ if [[ -z $fake ]]; then
 fi
 record "$word" "${result#* - }"
 declare -A title=([fixed]="fixed" [needs_human]="needs you" [not_fixed]="couldn't fix")
-notify "fixloop: ${title[$word]}" "$checks"$'\n'"${result#* - }$wish"$'\n'"(runs/$run.jsonl)"
+notify "fixus: ${title[$word]}" "$checks"$'\n'"${result#* - }$wish"$'\n'"(runs/$run.jsonl)"
 heartbeat true

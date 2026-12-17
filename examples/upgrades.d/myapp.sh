@@ -1,4 +1,4 @@
-# /etc/fixctl/upgrades.d/myapp.sh, root-owned: "fixctl vps upgrade myapp 2.1.0"
+# /etc/fixus/upgrades.d/myapp.sh, root-owned: "fixus vps upgrade myapp 2.1.0"
 # Dumps the database, bumps the tag in git, deploys, waits for health and rolls back when it stays unhealthy.
 # host.conf needs REPO, QUADLETS and DEPLOY. For something that isn't a container, define upgrade() instead.
 # shellcheck shell=bash disable=SC2034

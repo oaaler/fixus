@@ -1,4 +1,4 @@
-# "fixctl vps upgrade apt": all system packages. There is no rollback.
+# "fixus vps upgrade apt": all system packages. There is no rollback.
 # shellcheck shell=bash disable=SC2034
 VERSION_RE=
 upgrade() {

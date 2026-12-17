@@ -1,11 +1,12 @@
 #!/bin/bash
-# fixctl: the one command Claude may run.
-#   fixctl <host> <action> [args]   run an action on a host ("fixctl <host> help" lists them)
-#   fixctl monitor [--all]          what the monitoring says is failing
-#   fixctl hosts                    the hosts in your config
-#   fixctl needs                    what Claude was missing to solve things, most wanted first
-#   fixctl history [n]              the last runs: when, result, checks, what happened
-#   fixctl doctor                   check the setup
+# fixus: let Claude fix failing checks. Also the only command that Claude may run.
+#   fixus run                      one round: monitor, Claude, fix, notify (from a timer); --dry-run, --fake
+#   fixus <host> <action> [args]   run an action on a host ("fixus <host> help" lists them)
+#   fixus monitor [--all]          what the monitoring says is failing
+#   fixus hosts                    the hosts in your config
+#   fixus needs                    what Claude was missing to solve things, most wanted first
+#   fixus history [n]              the last runs: when, result, checks, what happened
+#   fixus doctor                   check the setup
 set -euo pipefail
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
 # shellcheck source=lib/common.sh
@@ -16,7 +17,7 @@ source "$root/lib/ledger.sh"
 run_on() {  # <host> <action> [args]
     local host=$1 dest port=22; shift
     dest=${HOSTS[$host]}
-    if [[ $dest == local ]]; then "$root/host/fixer-actions" "$@"; return; fi
+    if [[ $dest == local ]]; then "$root/host/fixus-host" "$@"; return; fi
     [[ $dest == *:* ]] && { port=${dest##*:}; dest=${dest%:*}; }
     need_ssh_key || return 2
     # -F /dev/null: your own SSH config and keys are never used
@@ -43,7 +44,7 @@ needs() {
 }
 
 history() {
-    [[ $1 =~ ^[0-9]+$ ]] || die "usage: fixctl history [n]"
+    [[ $1 =~ ^[0-9]+$ ]] || die "usage: fixus history [n]"
     [[ -s $state/history.jsonl ]] || { echo "no runs yet"; return; }
     tail -n "$1" "$state/history.jsonl" | jq -r '"\(.t | strflocaltime("%Y-%m-%d %H:%M"))  \(.result)  \(.checks | join(", "))\n    \(.summary)"'
 }
@@ -62,8 +63,12 @@ doctor() {
 }
 
 case ${1:-help} in
-    help|-h|--help) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    help|-h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
+if [[ $1 == run ]]; then
+    [[ -z ${FIXUS_INSIDE_RUN:-} ]] || die "refused: this already is a run"
+    exec "$root/lib/run" "${@:2}"
+fi
 load_config
 case $1 in
     monitor) shift; run_monitor "$@" ;;

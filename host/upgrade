@@ -1,18 +1,18 @@
 #!/bin/bash
-# upgrade <component> [version]: runs one recipe from /etc/fixctl/upgrades.d/ as root, in its own systemd
+# upgrade <component> [version]: runs one recipe from /etc/fixus/upgrades.d/ as root, in its own systemd
 # unit, so a dropped SSH connection can't stop it half way.
 # A recipe either fills in the variables of upgrade_image (below) or defines its own upgrade().
-# Log: /var/log/fixctl/<component>.log, result: <component>.status
+# Log: /var/log/fixus/<component>.log, result: <component>.status
 set -uo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=${HOME:-/root}   # a systemd job has none
 here=$(dirname "$(readlink -f "$0")")
-(( EUID == 0 )) || { echo "run as root (fixer-actions upgrade does this)" >&2; exit 2; }
+(( EUID == 0 )) || { echo "run as root (fixus-host upgrade does this)" >&2; exit 2; }
 # shellcheck source=host/lib.sh
 source "$here/lib.sh"
 component=${1:?usage: upgrade <component> [version]} version=${2:-}
 [[ $component =~ ^[a-z][a-z0-9-]*$ ]] || refuse "bad component"
-logs=/var/log/fixctl; mkdir -p "$logs"
+logs=/var/log/fixus; mkdir -p "$logs"
 exec > >(tee "$logs/$component.log") 2>&1
 log() { echo "[$(date '+%F %T')] $*"; }
 status() { echo "$*" > "$logs/$component.status"; log "$*"; }
@@ -57,7 +57,7 @@ upgrade_image() {
     if (( ${#DB[@]} )); then dump=$(dump_db) || die "database dump failed, nothing changed"; log "dump: $dump"; fi
     git_repo pull -q --ff-only && before=$(git_repo rev-parse HEAD) || die "git pull failed, nothing changed"
     { as_user sed -i "s#^Image=$IMAGE:.*#Image=$IMAGE:$version$TAG_SUFFIX#" "${files[@]}" &&
-        git_repo commit -q -m "$component: $version (fixctl)" -- "${files[@]}" && commit=$(git_repo rev-parse HEAD) && git_repo push -q; } || {
+        git_repo commit -q -m "$component: $version (fixus)" -- "${files[@]}" && commit=$(git_repo rev-parse HEAD) && git_repo push -q; } || {
         git_repo reset -q --keep "$before"; git_repo checkout -q -- "${files[@]}"
         die "repo change failed and undone, nothing deployed"; }
     as_user bash -c "$DEPLOY"

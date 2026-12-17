@@ -1,6 +1,6 @@
 # Extending
 
-Your files live next to `host.conf`: in `~/.config/fixctl/`, or in `/etc/fixctl/` on a remote host, where
+Your files live next to `host.conf`: in `~/.config/fixus/`, or in `/etc/fixus/` on a remote host, where
 they must be owned by root.
 
 ## Actions: `actions.d/<any>.sh`
@@ -37,7 +37,7 @@ return 0, or return 1 when you don't know the name.
 Define `in_use_<kind> <unit>`. Print a reason and return 0 when a restart would interrupt something, return 1
 when it's fine. Switch it on with `IN_USE=([unit]=kind)`.
 
-## Upgrades: `/etc/fixctl/upgrades.d/<component>.sh`
+## Upgrades: `/etc/fixus/upgrades.d/<component>.sh`
 
 Add `upgrade` to `ACTIONS`. For a container, set the variables shown in
 [myapp.sh](../examples/upgrades.d/myapp.sh). `host.conf` then also needs:
@@ -64,5 +64,5 @@ the secrets file, as environment variables.
 
 ## The prompt
 
-Put extra rules for Claude in `~/.config/fixctl/notes.md`, and what to do per check in `runbook.md`. See the
-result with `fixloop --dry-run --fake "name: error"`.
+Put extra rules for Claude in `~/.config/fixus/notes.md`, and what to do per check in `runbook.md`. See the
+result with `fixus run --dry-run --fake "name: error"`.

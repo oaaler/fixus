@@ -1,6 +1,6 @@
 #!/bin/bash
-# fixer-actions: the only things fixctl may do on this host.
-# Runs directly for a local host. For a remote one it is the forced command of the fixctl SSH key, so the
+# fixus-host: the only things fixus may do on this host.
+# Runs directly for a local host. For a remote one it is the forced command of the fixus SSH key, so the
 # request arrives in $SSH_ORIGINAL_COMMAND. Words are checked against a strict pattern and never reach a shell.
 # Every action is a function action_<name> in host/actions/*.sh (or your own actions.d/*.sh).
 set -euo pipefail

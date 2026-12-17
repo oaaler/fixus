@@ -4,6 +4,6 @@
 # shellcheck shell=bash
 action_disk_usage() { { sudo -n timeout 90 du -xh --max-depth=2 / 2>/dev/null || echo "(stopped after 90 s: partial)" >&2; } | sort -rh | head -n 25; }
 action_reboot() {
-    sudo -n systemd-run --unit=fixctl-reboot --collect --quiet --on-active=60 systemctl reboot
+    sudo -n systemd-run --unit=fixus-reboot --collect --quiet --on-active=60 systemctl reboot
     echo "reboot in 60 s; wait about 3 minutes, then check the monitoring"
 }

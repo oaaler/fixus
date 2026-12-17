@@ -1,10 +1,10 @@
-# Shared by host/fixer-actions and host/upgrade: defaults, host.conf, and helpers for actions.
+# Shared by host/fixus-host and host/upgrade: defaults, host.conf, and helpers for actions.
 # shellcheck shell=bash disable=SC2034,SC2154
 remote=false; [[ -n ${SSH_ORIGINAL_COMMAND+x} ]] && remote=true
 refuse() { echo "refused: $*" >&2; exit 2; }
 
-if $remote || (( EUID == 0 )); then conf_dir=/etc/fixctl
-else conf_dir=${FIXCTL_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/fixctl}; [[ -r $conf_dir/host.conf ]] || conf_dir=/etc/fixctl; fi
+if $remote || (( EUID == 0 )); then conf_dir=/etc/fixus
+else conf_dir=${FIXUS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/fixus}; [[ -r $conf_dir/host.conf ]] || conf_dir=/etc/fixus; fi
 
 ACTIONS=()                        # extra files from host/actions/ to switch on ("core" always is)
 SERVICE_USER=                     # owner of the user units, when that isn't the user running this
@@ -18,7 +18,7 @@ declare -A RELOAD=()              # unit -> nginx, prometheus, or a reload_<kind
 declare -A IN_USE=()              # unit -> a file in host/in-use/ (or your in-use.d/)
 declare -A ARR=()                 # see actions/arr.sh
 LOG_WITH_SUDO=no                  # yes when this user can't read the system journal itself
-evidence_dir=${XDG_STATE_HOME:-$HOME/.local/state}/fixctl/evidence
+evidence_dir=${XDG_STATE_HOME:-$HOME/.local/state}/fixus/evidence
 
 # What a remote caller triggers must not be changeable by the account it logs in to.
 trusted() { $remote || (( EUID == 0 )) || return 0; [[ $(stat -Lc %u "$1") == 0 && $((8#$(stat -Lc %a "$1") & 8#022)) == 0 ]]; }
@@ -67,9 +67,9 @@ unit=
 want_unit() {  # <name>: sets $unit to one this host allows
     [[ -n ${1:-} ]] || refuse "which unit?"
     unit=${1%.service}; unit=${ALIASES[$unit]:-$unit}
-    may_touch "$unit" || refuse "$unit is not a unit fixctl may touch (see 'units')"
+    may_touch "$unit" || refuse "$unit is not a unit fixus may touch (see 'units')"
 }
-may_start() { [[ -n $NO_RESTART && $unit =~ $NO_RESTART ]] && refuse "$unit is never started or restarted by fixctl"; return 0; }
+may_start() { [[ -n $NO_RESTART && $unit =~ $NO_RESTART ]] && refuse "$unit is never started or restarted by fixus"; return 0; }
 uctl() { if is_system "$unit"; then sudo -n systemctl "$@"; else as_user systemctl --user "$@"; fi; }
 
 sys_journal() { if [[ $LOG_WITH_SUDO == yes ]]; then sudo -n journalctl "$@"; else journalctl "$@"; fi; }

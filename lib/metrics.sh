@@ -11,7 +11,7 @@ run_record() {  # <transcript> <run> <time> <result> <summary>; check names on s
         | {t: $t, run: $run, result: $result, checks: $checks, summary: $summary,
            seconds: (($r.duration_ms // 0) / 1000), turns: ($r.num_turns // 0), cost: ($r.total_cost_usd // 0),
            actions: [.[] | select(.type == "assistant") | .message.content | arrays | .[] | select(.type == "tool_use") | . as $u
-               | (.input.command? // "" | capture("^\\s*fixctl (?<host>[A-Za-z0-9_-]+) (?<action>[a-z][a-z-]*)")?)
+               | (.input.command? // "" | capture("^\\s*fixus (?<host>[A-Za-z0-9_-]+) (?<action>[a-z][a-z-]*)")?)
                | . + {refused: (($out[$u.id] // "") | test("(^|\n)refused: "))}]}' "$1" 2>/dev/null ||
         jq -nc --arg run "$2" --argjson t "$3" --arg result "$4" --arg summary "$5" --argjson checks "$checks" \
             '{t: $t, run: $run, result: $result, checks: $checks, summary: $summary, seconds: 0, turns: 0, cost: 0, actions: []}'
@@ -20,7 +20,7 @@ run_record() {  # <transcript> <run> <time> <result> <summary>; check names on s
 metrics_json() {  # <monitor up 0/1> <failing> <running 0/1> -> [{name, type, help, labels, value}]
     jq -sc --argjson now "$(date +%s)" --argjson up "$1" --argjson failing "$2" --argjson running "$3" \
         --rawfile waiting "$state/needs-you" --rawfile needs "$state/needs.tsv" --rawfile hosts "$state/hosts-up" '
-        def m($name; $type; $help; $labels; $value): {name: ("fixctl_" + $name), type: $type, help: $help, labels: $labels, value: $value};
+        def m($name; $type; $help; $labels; $value): {name: ("fixus_" + $name), type: $type, help: $help, labels: $labels, value: $value};
         def rows: split("\n") | map(select(. != ""));
         . as $h
         | ({fixed: 0, not_fixed: 1, needs_human: 2, failed: 3}) as $code
@@ -37,12 +37,12 @@ metrics_json() {  # <monitor up 0/1> <failing> <running 0/1> -> [{name, type, he
             m("run_seconds_total"; "counter"; "Time Claude worked"; {}; ([$h[].seconds] | add // 0)),
             m("run_cost_usd_total"; "counter"; "Cost at API prices"; {}; ([$h[].cost] | add // 0)),
             ([$h[].actions[]] | group_by([.host, .action, .refused])[] |
-                m("actions_total"; "counter"; "fixctl actions Claude used"; {host: .[0].host, action: .[0].action, outcome: (if .[0].refused then "refused" else "done" end)}; length)),
+                m("actions_total"; "counter"; "fixus actions Claude used"; {host: .[0].host, action: .[0].action, outcome: (if .[0].refused then "refused" else "done" end)}; length)),
             ([$h[] | select(.t > $now - 30 * 86400)] | .[-100:][] |
                 m("run_info"; "gauge"; "A run of the last 30 days; the value is when"; {run, result, checks: (.checks | join(", ")), summary}; .t)),
             ($needs | rows | map(split("\t")) | group_by(.[2])[] |
                 m("access_wanted"; "gauge"; "Runs in which Claude missed this access"; {slug: .[-1][2], what: .[-1][3], why: .[-1][4]}; length)),
-            ($hosts | rows[] | split("\t") | m("host_up"; "gauge"; "1 when fixctl works on the host"; {host: .[0]}; (.[1] | tonumber)))
+            ($hosts | rows[] | split("\t") | m("host_up"; "gauge"; "1 when fixus works on the host"; {host: .[0]}; (.[1] | tonumber)))
           ]' "$state/history.jsonl"
 }
 
@@ -51,7 +51,7 @@ write_metrics() {  # same arguments
     touch "$state"/{history.jsonl,needs-you,needs.tsv,hosts-up}
     if [[ ! -s $state/hosts-up || -n $(find "$state/hosts-up" -mmin +60) ]]; then   # hourly
         for h in "${!HOSTS[@]}"; do
-            if "$root/bin/fixctl" "$h" help > /dev/null 2>&1 < /dev/null; then printf '%s\t1\n' "$h"; else printf '%s\t0\n' "$h"; fi
+            if "$root/bin/fixus" "$h" help > /dev/null 2>&1 < /dev/null; then printf '%s\t1\n' "$h"; else printf '%s\t0\n' "$h"; fi
         done > "$state/hosts-up.new"; mv "$state/hosts-up.new" "$state/hosts-up"
     fi
     json=$(metrics_json "$@") || return 1
@@ -60,8 +60,8 @@ write_metrics() {  # same arguments
         (.[] | .name + (if .labels == {} then "" else "{" + ([.labels | to_entries[] | "\(.key)=\"\(.value | tostring | esc)\""] | join(",")) + "}" end) + " \(.value)")' \
         <<< "$json" > "$METRICS_FILE.new" && mv "$METRICS_FILE.new" "$METRICS_FILE"
     [[ -n $METRICS_OTLP ]] || return 0
-    jq -c --arg ns "$(date +%s%N)" '{resourceMetrics: [{resource: {attributes: [{key: "service.name", value: {stringValue: "fixctl"}}]},
-        scopeMetrics: [{scope: {name: "fixctl"}, metrics: [group_by(.name)[] |
+    jq -c --arg ns "$(date +%s%N)" '{resourceMetrics: [{resource: {attributes: [{key: "service.name", value: {stringValue: "fixus"}}]},
+        scopeMetrics: [{scope: {name: "fixus"}, metrics: [group_by(.name)[] |
             {name: .[0].name, description: .[0].help} + (
             [.[] | {attributes: [.labels | to_entries[] | {key, value: {stringValue: (.value | tostring)}}], startTimeUnixNano: $ns, timeUnixNano: $ns, asDouble: .value}] as $p
             | if .[0].type == "counter" then {sum: {aggregationTemporality: 2, isMonotonic: true, dataPoints: $p}} else {gauge: {dataPoints: $p}} end)]}]}]}' <<< "$json" |

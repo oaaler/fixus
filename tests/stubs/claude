@@ -1,12 +1,12 @@
 #!/bin/bash
-# A stand-in for Claude: runs the commands in $FAKE/commands through fixctl, then reports $FAKE/verdict.
+# A stand-in for Claude: runs the commands in $FAKE/commands through fixus, then reports $FAKE/verdict.
 here=$(dirname "$(readlink -f "$0")"); FAKE=$(dirname "$here"); export FAKE CALLS=$FAKE/calls
 echo claude >> "$CALLS"; env > "$FAKE/claude-env"; echo "$2" > "$FAKE/prompt"
 [[ -e $FAKE/silent ]] && exit 1
 n=0
 while read -r -a c; do
-    n=$((n + 1)); out=$("$here/fixctl" "${c[@]}" 2>&1)
-    jq -nc --arg c "fixctl ${c[*]}" --arg id "t$n" '{type: "assistant", message: {content: [{type: "tool_use", id: $id, name: "Bash", input: {command: $c}}]}}'
+    n=$((n + 1)); out=$("$here/fixus" "${c[@]}" 2>&1)
+    jq -nc --arg c "fixus ${c[*]}" --arg id "t$n" '{type: "assistant", message: {content: [{type: "tool_use", id: $id, name: "Bash", input: {command: $c}}]}}'
     jq -nc --arg o "$out" --arg id "t$n" '{type: "user", message: {content: [{type: "tool_result", tool_use_id: $id, content: $o}]}}'
 done < "$FAKE/commands"
 jq -nc --arg r "cause

@@ -1,5 +1,5 @@
 [Unit]
-Description=Run fixloop every 5 minutes
+Description=Run fixus every 5 minutes
 
 [Timer]
 OnBootSec=5min

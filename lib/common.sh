@@ -1,12 +1,12 @@
-# Shared by bin/fixctl and bin/fixloop: defaults, then your config, then paths.
+# Shared by bin/fixus and lib/run: defaults, then your config, then paths.
 # shellcheck shell=bash disable=SC2034,SC2154  # shared with the scripts that source this
-config_dir=${FIXCTL_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/fixctl}
-state=${XDG_STATE_HOME:-$HOME/.local/state}/fixctl
-runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/fixctl
+config_dir=${FIXUS_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/fixus}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/fixus
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/fixus
 
 declare -A HOSTS=()                    # name -> "local" or "user@host[:port]"
 SECRETS=$config_dir/secrets.env        # sops + age encrypted; see lib/secrets.sh
-SSH_KEY=$runtime/ssh.key               # written here (memory only) from FIXCTL_SSH_KEY_B64 in the secrets
+SSH_KEY=$runtime/ssh.key               # written here (memory only) from FIXUS_SSH_KEY_B64 in the secrets
 KNOWN_HOSTS=$HOME/.ssh/known_hosts
 MONITOR=gatus                          # a name in monitors/, or a path
 NOTIFIER=stdout                        # a name in notifiers/, or a path
@@ -26,18 +26,18 @@ NO_RESTART_LIMIT=()                    # units that are jobs: running them again
 
 die() { echo "$*" >&2; exit 2; }
 load_config() {
-    [[ -r $config_dir/fixctl.conf ]] || die "no config at $config_dir/fixctl.conf (copy examples/fixctl.conf, or run install.sh)"
+    [[ -r $config_dir/fixus.conf ]] || die "no config at $config_dir/fixus.conf (copy examples/fixus.conf, or run install.sh)"
     # shellcheck disable=SC1091
-    source "$config_dir/fixctl.conf"
-    (( ${#HOSTS[@]} )) || die "HOSTS is empty in $config_dir/fixctl.conf"
+    source "$config_dir/fixus.conf"
+    (( ${#HOSTS[@]} )) || die "HOSTS is empty in $config_dir/fixus.conf"
 }
 # shellcheck source=lib/secrets.sh
 source "$root/lib/secrets.sh"
 need_ssh_key() {
     [[ -r $SSH_KEY ]] && return
     load_secrets "$SECRETS" || return 1
-    [[ -n ${FIXCTL_SSH_KEY_B64:-} ]] || { echo "no SSH key at $SSH_KEY, and no FIXCTL_SSH_KEY_B64 in $SECRETS" >&2; return 1; }
-    (umask 077; mkdir -p "$runtime"; base64 -d <<< "$FIXCTL_SSH_KEY_B64" > "$SSH_KEY")
+    [[ -n ${FIXUS_SSH_KEY_B64:-} ]] || { echo "no SSH key at $SSH_KEY, and no FIXUS_SSH_KEY_B64 in $SECRETS" >&2; return 1; }
+    (umask 077; mkdir -p "$runtime"; base64 -d <<< "$FIXUS_SSH_KEY_B64" > "$SSH_KEY")
 }
 plugin() {  # <folder> <name or path> -> path of an executable
     local p=$2; [[ $p == */* ]] || p=$root/$1/$2.sh
