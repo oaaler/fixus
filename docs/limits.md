@@ -9,7 +9,7 @@ Each host keeps its own rules, in its `host.conf`. They hold no matter how many 
 | `RESTART_LIMIT` | 86400 | one restart per unit and problem in this many seconds, until it is fixed |
 | `NO_RESTART_LIMIT` | | units that are jobs, where running again is normal |
 
-Only one change happens at a time, and none while an upgrade runs. The limits don't limit you when you run `fixus` by hand.
+Only one change happens at a time, and none while an upgrade runs. The limits don't apply when you run `fixus` by hand.
 
 ```sh
 fixus <host> audit          # every change that was made or refused
