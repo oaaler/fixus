@@ -1,18 +1,17 @@
 # fixus
 
-**Fixes failing Gatus checks with Claude, without giving it a shell.**
+**Fixes failing Gatus checks with an AI agent, without giving it a shell.** It uses Claude, or whatever you plug in.
 
 *Fixus* is Latin for "fixed in place", and nearly rhymes with status.
 
-A timer asks your monitoring what is failing. If something stays broken, headless
-[Claude Code](https://code.claude.com/docs) reads the logs, finds the cause and tries a fix. Its only
-command is `fixus`, which can do exactly what you listed and nothing else. You get one message saying what
+A timer asks your monitoring what is failing. If something stays broken, a headless AI
+agent reads the logs, finds the cause and tries a fix. Its only command is `fixus`, which can do exactly what you listed and nothing else. You get one message saying what
 happened.
 
 ```mermaid
 flowchart LR
     M[Gatus, Uptime Kuma<br/>or Alertmanager] -->|failing twice| L[fixus run<br/>timer]
-    L --> C[Claude<br/>headless]
+    L --> C[AI agent<br/>headless]
     C -->|only command| F[fixus]
     F --> H1[this machine]
     F -->|restricted SSH key| H2[other hosts]
@@ -27,15 +26,16 @@ flowchart LR
   use, and when it already failed to fix the same problem.
 - **You choose how far it goes.** Per host: only watch, ask first, or act. With limits and an off switch.
 - **Upgrades with a way back.** Dump the database, upgrade, wait for health, roll back if it stays unhealthy.
+- **Your choice of agent.** Claude Code is built in. Any other agent or model is [one setting](docs/extending.md#agents).
 - **Tells you what it lacked.** `fixus needs` lists the access that would have helped. It can't grant
   itself any.
-- **Secrets stay encrypted.** Tokens are read from a sops + age file and never reach Claude.
+- **Secrets stay encrypted.** Tokens are read from a sops + age file and the agent gets only its own.
 
 ![Grafana dashboard with example data](docs/dashboard.png)
 
 ## Quick start
 
-You need Linux with systemd, [Claude Code](https://code.claude.com/docs) and a
+You need Linux with systemd, [Claude Code](https://code.claude.com/docs) (or [another agent](docs/extending.md#agents)) and a
 [Gatus](https://github.com/TwiN/gatus), Uptime Kuma or Alertmanager. `sops` and `age` keep your tokens
 encrypted. Docker Compose containers and Podman quadlets are found by themselves; list other systemd services.
 
@@ -48,7 +48,7 @@ fixus run --dry-run --fake "Media / Jellyfin: status 502"    # shows the prompt,
 systemctl --user enable --now fixus.timer
 ```
 
-It starts in **watch mode**: Claude looks into failures and tells you what it would do. When you trust it, set
+It starts in **watch mode**: the agent looks into failures and tells you what it would do. When you trust it, set
 `mode = "act"` (or `"ask"`) in `~/.config/fixus/host.toml`.
 
 Another machine takes one command:
@@ -67,7 +67,7 @@ fixus host add vps me@vps.example.com
 | `fixus <host> logs <unit>` | any action, by hand |
 | `fixus monitor --all` | every check |
 | `fixus history` | the last runs and what happened |
-| `fixus needs` | what Claude was missing, most wanted first |
+| `fixus needs` | what the agent was missing, most wanted first |
 | `fixus pause 2h` | stop for a while; `fixus resume` |
 | `fixus <host> audit` | every change made or refused there |
 | `fixus doctor` | check the setup |
@@ -83,6 +83,7 @@ fixus is one program. What you add are small scripts next to your config, so upd
 | an upgrade | `upgrades.d/` | [myapp.toml](examples/upgrades.d/myapp.toml), [apt.sh](examples/upgrades.d/apt.sh) |
 | a monitor | anywhere, set `monitor` | [how](docs/extending.md#monitors) |
 | a notifier | anywhere, set `notifier` | [how](docs/extending.md#notifiers) |
+| an agent | anywhere, set `agent` | [openai.py](examples/agents/openai.py), [how](docs/extending.md#agents) |
 
 A whole action:
 
@@ -101,7 +102,7 @@ As a site: https://oaaler.github.io/fixus/
 - [More machines, and a standby](docs/remote-host.md)
 - [Secrets with sops and age](docs/secrets.md)
 - [Grafana dashboard and metrics](docs/metrics.md)
-- [Write your own actions, monitors and notifiers](docs/extending.md)
+- [Write your own actions, monitors and notifiers, or use another agent](docs/extending.md)
 - [What protects you, and what doesn't](docs/security.md)
 
 ## Development

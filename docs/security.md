@@ -1,7 +1,8 @@
 # What protects you, and what doesn't
 
-**Claude can only run `fixus`.** Claude Code denies every other command, file access and tool. Web pages are
-limited to the sites in `web_domains`.
+**The agent can only run `fixus`.** Claude Code, the default, denies every other command, file access and tool.
+Web pages are limited to the sites in `web_domains`. If you plug in [another agent](extending.md#agents), this
+part is up to that agent; the rest of this page still holds.
 
 **`fixus` can only do what is listed.** Arguments are checked against a strict pattern and never reach a
 shell. Units must be allowed in `host.toml`. Databases are never restarted.
@@ -12,20 +13,20 @@ account it logs in to can't widen its own permissions.
 **The program is built in the open.** Releases have checksums and a signed build record:
 `gh attestation verify fixus-linux-amd64 -R oaaler/fixus`.
 
-**Secrets stay out of reach.** Claude's environment has its own login token and nothing else of yours. Logs
+**Secrets stay out of reach.** The agent gets its own login token and nothing else from your secrets. Logs
 are filtered for things that look like credentials.
 
 **Each host limits itself.** One change at a time, a maximum per hour, one restart per problem, and a
-[watch or ask mode](limits.md). Claude can't approve, pause or reset anything. The controller tells the host
-which calls are Claude's, so these limits trust the controller; what is allowed at all doesn't.
+[watch or ask mode](limits.md). The agent can't approve, pause or reset anything. The controller tells the host
+which calls are the agent's, so these limits trust the controller; what is allowed at all doesn't.
 
 What's left:
 
-- The log filter is a pattern. It can miss an unusual secret, and logs are sent to Anthropic.
-- Logs can contain text written by strangers, who may try to instruct Claude. The prompt tells it to ignore
+- The log filter is a pattern. It can miss an unusual secret, and logs are sent to the company behind the model.
+- Logs can contain text written by strangers, who may try to instruct the agent. The prompt tells it to ignore
   that, but the real limit is what your actions allow. Keep them narrow.
 - A restart can interrupt someone. In-use checks exist for Jellyfin, Stash and NZBGet only.
 - `reboot` and `upgrade` are off until you add them to `actions`. An upgrade can go wrong even with a rollback.
-- Runs cost tokens. `runs_per_hour`, `retry_after`, `max_turns` and `time_limit` limit that.
+- Runs cost tokens. `runs_per_hour`, `retry_after` and `time_limit` limit that.
 
 Transcripts of the last 30 days are in `~/.local/state/fixus/runs/`.

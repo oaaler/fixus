@@ -1,6 +1,6 @@
 # Extending
 
-Your own actions, checks, upgrades, monitors and notifiers are small scripts. They live next to `host.toml`: in
+Your own actions, checks, upgrades, monitors, notifiers and agent are small scripts. They live next to `host.toml`: in
 `~/.config/fixus/`, or in `/etc/fixus/` on a remote host, where they must be owned by root.
 
 ## Actions: `actions.d/`
@@ -14,13 +14,13 @@ action_cache_clear() {
 }
 ```
 
-- In a `.sh` file, `cache-clear` calls `action_cache_clear`. The comment is what Claude sees in `help`.
+- In a `.sh` file, `cache-clear` calls `action_cache_clear`. The comment is what the agent sees in `help`.
 - `#+:` changes something, `#:` only reads. Actions that change something go through the host's
   [mode and limits](limits.md).
 - A script in any other language needs the same comments and must be executable. It gets the name of the action and
   its arguments.
 - There are at most two arguments, limited to letters, digits and `_ . @ -`. Check them against a list anyway.
-- Make it narrow: one app, one effect. Claude will use whatever you add.
+- Make it narrow: one app, one effect. The agent will use whatever you add.
 - What a script prints is filtered for things that look like credentials.
 
 | Helper in `.sh` files | |
@@ -32,7 +32,7 @@ action_cache_clear() {
 | `engine <command>` | `docker` or `podman`, as that owner |
 | `container_of <unit>` | the name of its container |
 | `uctl <verb> <unit>` | `status`, `is-active`, `start` or `restart` |
-| `refuse <reason>` | stops; Claude reads the reason |
+| `refuse <reason>` | stops; the agent reads the reason |
 | `load_secrets <file>` | reads a sops file into the environment |
 
 Settings for your scripts go in `host.toml`, and reach them as environment variables:
@@ -86,9 +86,40 @@ that's how a check is remembered. Built in: `gatus`, `uptime-kuma` and `alertman
 Any program that takes a title and a message as two arguments. Set `notifier = "/path/to/it"`. Built in:
 `stdout`, `pushover` and `ntfy`.
 
-Both get what is in the secrets file and in `[env]` as environment variables.
+Monitors and notifiers get what is in the secrets file and in `[env]` as environment variables.
+
+## Agents
+
+fixus uses [Claude Code](https://code.claude.com/docs) unless you plug in something else. Any program works that
+can run without a person (a headless or non-interactive mode):
+
+```toml
+agent = "/path/to/it"
+agent_secrets = ["AGENT_API_KEY"]            # the only names from the secrets file that it gets
+
+[env]
+AGENT_URL = "https://openrouter.ai/api/v1"
+AGENT_MODEL = "the model's name"
+```
+
+- It gets the prompt on stdin. It looks around and acts by running `fixus <host> <action>`, which is first in its
+  `PATH`.
+- It prints its report to stdout, and nothing else there. The last line is `RESULT: fixed - one sentence`, or
+  `not_fixed` or `needs_human`. The prompt explains this to the model.
+- **It must not let the model run anything but `fixus`.** fixus turns off every other tool in Claude Code, but it
+  can't do that for a program it doesn't know. The limits on each host hold for every agent.
+- `time_limit` stops it when it takes too long. `web_domains` and the `[claude]` settings are only for Claude Code.
+
+[openai.py](https://github.com/oaaler/fixus/blob/main/examples/agents/openai.py) is a complete one for OpenAI-style APIs: OpenAI, OpenRouter, or
+a local model with Ollama. The model must support tools. Its only tool is `fixus`, without a shell.
+
+To use the command-line agent of another company, write a small script that starts its headless mode with only
+`fixus` allowed. Check that it really refuses other commands.
+
+Try a new agent or model in [watch mode](limits.md) first, with `fixus run --fake "name: error"`. Models differ a
+lot in how well they read logs.
 
 ## The prompt
 
-Put extra rules for Claude in `~/.config/fixus/notes.md`, and what to do per check in `runbook.md`. See the
+Put extra rules for the agent in `~/.config/fixus/notes.md`, and what to do per check in `runbook.md`. See the
 result with `fixus run --dry-run --fake "name: error"`.

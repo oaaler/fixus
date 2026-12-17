@@ -1,7 +1,7 @@
 # The docs site: uvx zensical@0.1.6 serve
 [project]
 site_name = "fixus"
-site_description = "Fixes failing Gatus checks with Claude, without giving it a shell"
+site_description = "Fixes failing Gatus checks with an AI agent, without giving it a shell"
 site_url = "https://oaaler.github.io/fixus/"
 repo_url = "https://github.com/oaaler/fixus"
 repo_name = "oaaler/fixus"

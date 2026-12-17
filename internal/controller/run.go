@@ -1,12 +1,11 @@
 package controller
 
-// A round takes seconds. What needs Claude goes to a worker ("run --worker <folder>"), so a long upgrade
-// doesn't keep new failures waiting. A worker's folder has the check names (checks), the lines for Claude
+// A round takes seconds. What needs the agent goes to a worker ("run --worker <folder>"), so a long upgrade
+// doesn't keep new failures waiting. A worker's folder has the check names (checks), the lines for the agent
 // (todo), everything that fails (failing) and a lock that is held while it works.
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -15,11 +14,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/oaaler/fixus/assets"
-	"github.com/oaaler/fixus/internal/conf"
 	"github.com/oaaler/fixus/internal/sys"
 )
 
@@ -120,7 +117,7 @@ func Run(args []string) (int, error) {
 			return 1, err
 		}
 		if work == "" {
-			fmt.Println("nothing to ask Claude")
+			fmt.Println("nothing to look at")
 			return 0, nil
 		}
 		fmt.Println(c.prompt(work))
@@ -306,7 +303,7 @@ func (r *round) run() (string, error) {
 			attempts = append(attempts, fmt.Sprintf("%d\t%s", r.now.Unix(), n))
 		}
 		if err := sys.Write(r.file("attempts"), sys.Join(sys.Last(attempts, 500)), 0o600); err != nil {
-			return "", err // without this it would ask Claude again every round
+			return "", err // without this it would ask the agent again every round
 		}
 	}
 	work, err := os.MkdirTemp(r.runs(), r.now.Format("20060102-150405-"))
@@ -343,7 +340,7 @@ func (r *round) settleKnown(current []string) {
 		if slices.Contains(current, name) {
 			keep = append(keep, "failed\t"+name+"\t"+f[2])
 		} else if f[0] == "wait" && len(fix) > 1 {
-			summary := "Known fix, without Claude: fixus " + f[2]
+			summary := "Known fix: fixus " + f[2]
 			complain("history", r.remember(record{T: r.now.Unix(), Run: r.now.Format("20060102-150405"), Result: "fixed", Checks: []string{name},
 				Summary: summary, Known: true, Actions: []used{{Host: fix[0], Action: fix[1]}}}))
 			r.tell("fixus: fixed", name+"\n"+summary)
@@ -362,7 +359,7 @@ func (r *round) knownFix(name, fix string) (ok bool) {
 	}
 	f := strings.Fields(fix)
 	if len(f) > 1 && r.Hosts[f[0]] != "" {
-		r.asRun(name, func(work string) { ok = r.on(f[0], work, os.Stdout, os.Stderr, f[1:]...) == 0 }) // limited like Claude is
+		r.asRun(name, func(work string) { ok = r.on(f[0], work, os.Stdout, os.Stderr, f[1:]...) == 0 }) // limited like the agent is
 	}
 	state := "failed"
 	if ok {
@@ -421,9 +418,9 @@ var (
 )
 
 func (c *Controller) work(work string) error {
-	began, run := time.Now(), filepath.Base(work)
+	began, run, agent := time.Now(), filepath.Base(work), c.agent()
 	checks := sys.Lines(filepath.Join(work, "checks"))
-	log, errFile := c.file("runs/"+run+".jsonl"), c.file("runs/"+run+".err")
+	log, errFile := c.file("runs/"+run+agent.ext), c.file("runs/"+run+".err")
 	_, err := os.Stat(filepath.Join(work, "fake"))
 	real := err != nil
 	if _, err := c.secretValue(""); err != nil {
@@ -436,7 +433,7 @@ func (c *Controller) work(work string) error {
 	}
 	c.metrics()
 
-	claudeErr := c.claude(work, log, errFile)
+	agentErr := c.runAgent(agent, work, log, errFile)
 	old, _ := filepath.Glob(c.file("runs/*"))
 	for _, f := range old {
 		if info, err := os.Stat(f); err == nil && time.Since(info.ModTime()) > 30*24*time.Hour {
@@ -445,8 +442,11 @@ func (c *Controller) work(work string) error {
 	}
 
 	// Read the report, remember the outcome, tell the user.
-	report, r := transcript(log)
-	r.T, r.Run, r.Checks = began.Unix(), run, checks
+	report, r := agent.read(log)
+	r.T, r.Run, r.Checks, r.Actions = began.Unix(), run, checks, actionsOf(work)
+	if r.Seconds == 0 {
+		r.Seconds = time.Since(began).Round(time.Second).Seconds()
+	}
 	names := strings.Join(checks, ", ")
 	keep := func(result, summary string) {
 		if r.Result, r.Summary = result, summary; real {
@@ -455,7 +455,7 @@ func (c *Controller) work(work string) error {
 	}
 	found := resultLine.FindAllStringSubmatch(report, -1)
 	if found == nil {
-		why := fmt.Sprintf("claude exit %d, no result", sys.ExitCode(claudeErr))
+		why := fmt.Sprintf("%s: exit %d, no result", agent.name, sys.ExitCode(agentErr))
 		keep("failed", why)
 		b, _ := os.ReadFile(errFile)
 		c.tell("fixus: failed", fmt.Sprintf("%s\n%s. %s", names, why, b[max(0, len(b)-300):]))
@@ -493,61 +493,7 @@ func (c *Controller) work(work string) error {
 		}))
 	}
 	keep(result, summary)
-	c.tell("fixus: "+titles[result], fmt.Sprintf("%s\n%s%s\n(runs/%s.jsonl)", names, summary, wish, run))
+	c.tell("fixus: "+titles[result], fmt.Sprintf("%s\n%s%s\n(runs/%s)", names, summary, wish, filepath.Base(log)))
 	c.heartbeat("true")
 	return nil
-}
-
-func (c *Controller) claude(work, log, errFile string) error {
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	bin := filepath.Join(c.runtime, "bin")
-	link := filepath.Join(bin, "fixus") // Claude's only command is this program
-	if now, _ := os.Readlink(link); now != self {
-		os.Remove(link)
-		if err := os.Symlink(self, link); err != nil {
-			return err
-		}
-	}
-	allowed, tools := []string{"Bash(fixus:*)"}, "Bash"
-	for _, d := range c.WebDomains {
-		allowed, tools = append(allowed, "WebFetch(domain:"+d+")"), "Bash,WebFetch"
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), c.Claude.TimeLimit.Duration)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "claude", append([]string{"-p", c.prompt(work),
-		"--model", c.Claude.Model, "--max-turns", fmt.Sprint(c.Claude.MaxTurns), "--tools", tools, "--permission-mode", "dontAsk",
-		"--setting-sources", "project", "--strict-mcp-config", "--no-session-persistence", "--output-format", "stream-json", "--verbose",
-		"--allowedTools"}, allowed...)...)
-	cmd.Dir = filepath.Join(c.runtime, "work") // outside $HOME, so no personal CLAUDE.md is picked up
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
-	cmd.WaitDelay = 20 * time.Second
-	// Only these variables reach Claude: no notifier tokens, no SSH key.
-	cmd.Env = []string{"FIXUS_INSIDE_RUN=" + work, "HOME=" + conf.Home(), "PATH=" + bin + ":" + os.Getenv("PATH"), "LANG=" + pick(os.Getenv("LANG"), "C.UTF-8")}
-	for _, v := range []string{"XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "FIXUS_CONFIG_DIR"} {
-		if os.Getenv(v) != "" {
-			cmd.Env = append(cmd.Env, v+"="+os.Getenv(v))
-		}
-	}
-	for _, v := range []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"} {
-		if token, _ := c.secretValue(v); token != "" {
-			cmd.Env = append(cmd.Env, v+"="+token)
-			break
-		}
-	}
-	out, err1 := os.OpenFile(log, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-	errOut, err2 := os.OpenFile(errFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-	if err := errors.Join(err1, err2); err != nil {
-		return err
-	}
-	defer out.Close()
-	defer errOut.Close()
-	cmd.Stdout, cmd.Stderr = out, errOut
-	err = cmd.Run()
-	if err != nil && cmd.ProcessState == nil {
-		fmt.Fprintln(errOut, err)
-	}
-	return err
 }

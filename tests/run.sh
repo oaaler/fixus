@@ -189,6 +189,47 @@ has "unknown host" "$("$F" mars restart app 2>&1)" "unknown host"
 has "doctor lists every problem" "$(NOTIFIER=/nope loopconf; "$F" doctor 2>&1)" "FAIL  notifier /nope"
 has "and goes on" "$("$F" doctor 2>&1)" "ok    host home answers"
 
+# An agent of your own: the prompt on stdin, only the secrets you name, a report on stdout
+cat > "$C/my-agent" <<'X'
+#!/bin/bash
+env > "$(dirname "$0")/agent-env"; grep -c 'my runbook' > "$(dirname "$0")/agent-prompt"
+fixus home status app > /dev/null; fixus home restart sshd 2> /dev/null; fixus pause 2> /dev/null
+echo "It was the app."; echo "RESULT: needs_human - look at the app"
+X
+chmod +x "$C/my-agent"; rm -f "$T/silent"; printf 'MY_KEY=k3y\nOTHER=n0\n' > "$T/agent.env"
+own=('limits.runs_per_hour = 99' 'plain_secrets = true' "secrets = \"$T/agent.env\"" 'agent = "my-agent"' 'agent_secrets = ["MY_KEY"]' 'env.WHERE = "there"')
+loopconf "${own[@]}"; n=$(runs); age 90000 attempts; loop > /dev/null
+ok "another agent instead of Claude" "$(runs)" "$n"
+has "its report is read" "$(tail -n 1 "$S/history.jsonl")" '"result":"needs_human"'
+has "with what it used" "$(tail -n 1 "$S/history.jsonl")" '"actions":[{"host":"home","action":"status","refused":false},{"host":"home","action":"restart","refused":true}]'
+ok "it gets the prompt" "$(< "$C/agent-prompt")" 1
+has "the secret you named" "$(< "$C/agent-env")" "MY_KEY=k3y"
+has "and [env]" "$(< "$C/agent-env")" "WHERE=there"
+hasnt "and no other secret" "$(< "$C/agent-env")" "OTHER"
+ok "it can't pause" "$(ls "$S/paused" 2>/dev/null)" ""
+has "doctor checks it" "$(loopconf 'agent = "nope"' 'agent_secrets = ["NO_KEY"]'; "$F" doctor 2>&1)" "FAIL  agent $C/nope is installed"
+has "and its secrets" "$("$F" doctor 2>&1)" "FAIL  agent secret NO_KEY"
+# The example for OpenAI-style APIs, with a stand-in for the model
+cat > "$T/model.py" <<'X'
+import http.server, json, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        m = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["messages"]
+        run = lambda i, a: {"role": "assistant", "tool_calls": [{"id": i, "type": "function", "function": {"name": "fixus", "arguments": a}}]}
+        steps = [run("a", '{"args": "fixus home status app; touch %s/pwned"}' % sys.argv[1]), run("b", "nonsense"), run("c", '{"args": "home status app"}')]
+        n = len(m) // 2
+        a = steps[n] if n < len(steps) else {"role": "assistant", "content": "answers: %d\nRESULT: fixed - by a model" % sum(x["role"] == "tool" for x in m)}
+        self.send_response(200); self.end_headers(); self.wfile.write(json.dumps({"choices": [{"message": a}]}).encode())
+    def log_message(self, *a): pass
+s = http.server.HTTPServer(("127.0.0.1", 0), H); print(s.server_port, flush=True); s.serve_forever()
+X
+exec 6< <(exec python3 "$T/model.py" "$T"); model=$!; read -r port <&6
+loopconf 'limits.runs_per_hour = 99' "agent = \"$repo/examples/agents/openai.py\"" "env.AGENT_URL = \"http://127.0.0.1:$port/v1\"" 'env.AGENT_MODEL = "m"'; age 90000 attempts; loop > /dev/null
+has "the example agent" "$(tail -n 1 "$S/history.jsonl")" '"summary":"by a model"'
+has "answers every call" "$(cat "$S"/runs/*.log)" "answers: 3"
+ok "and has no shell" "$(ls "$T/pwned" 2>/dev/null)" ""
+kill "$model"; exec 6<&-; loopconf; : > "$T/silent"
+
 cat > "$T/bin/ssh" <<'X'
 #!/bin/bash
 printf '%s\n' "$*" > "$FAKE/ssh-args"; while [[ $1 != -i ]]; do shift; done; cat "$2" > "$FAKE/ssh-key"; stat -c %a "$2" >> "$FAKE/ssh-key"
@@ -208,7 +249,7 @@ loop > /dev/null; ok "pause ends; the refused known fix goes to Claude" "$(runs)
 has "with what was tried" "$(< "$T/prompt")" "Apps / Slow: late (already tried, didn't help: fixus home reload busy)"
 hasnt "the other one waits a round" "$(sed -n 1,4p "$T/prompt")" "Apps / App"
 echo 'Apps / Slow: late' > "$T/failing"; loop > /dev/null
-has "known fix worked" "$(< "$T/notified")" "Known fix, without Claude: fixus home start app"
+has "known fix worked" "$(< "$T/notified")" "Known fix: fixus home start app"
 has "and is in the history" "$("$F" history 1)" "fixed  Apps / App"
 printf 'Apps / App: down\n' > "$T/failing"; loop > /dev/null; loop > /dev/null; n=$(runs); loop > /dev/null
 ok "known fix didn't help: Claude" "$(runs)" $((n + 1))

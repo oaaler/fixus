@@ -18,16 +18,16 @@ import (
 	"github.com/oaaler/fixus/internal/sys"
 )
 
-const usage = `fixus: let Claude fix failing checks. Also the only command that Claude may run.
-  fixus run                      one round: monitor, Claude, fix, notify (from a timer); --dry-run, --fake
+const usage = `fixus: let an AI agent fix failing checks. Also the only command that the agent may run.
+  fixus run                      one round: monitor, agent, fix, notify (from a timer); --dry-run, --fake
   fixus init                     set up this machine, step by step
   fixus host add <name> <user@host[:port]>   set up another machine, or update fixus there
   fixus <host> <action> [args]   run an action on a host ("fixus <host> help" lists them)
   fixus monitor [--all]          what the monitoring says is failing
   fixus hosts                    the hosts in your config
-  fixus needs                    what Claude was missing to solve things, most wanted first
+  fixus needs                    what the agent was missing to solve things, most wanted first
   fixus history [n]              the last runs: when, result, checks, what happened
-  fixus pause [2h], resume       stop calling Claude for a while
+  fixus pause [2h], resume       stop calling the agent for a while
   fixus doctor                   check the setup
   fixus migrate [folder]         turn the old fixus.conf and host.conf into TOML
   fixus version`
@@ -107,9 +107,13 @@ func dispatch(args []string) (int, error) {
 			rest = []string{"help"}
 		}
 		if inside != "" && (rest[0] == "run-fixed" || rest[0] == "beat") {
-			return 2, host.Refusal("not for Claude")
+			return 2, host.Refusal("not from inside a run")
 		}
-		return c.on(args[0], inside, os.Stdout, os.Stderr, rest...), nil
+		code := c.on(args[0], inside, os.Stdout, os.Stderr, rest...)
+		if inside != "" {
+			noteAction(inside, args[0], rest[0], code)
+		}
+		return code, nil
 	}
 	return 0, nil
 }
@@ -193,8 +197,16 @@ func (c *Controller) doctor() (code int) {
 			fmt.Printf("FAIL  %s: %v\n", what, err)
 		}
 	}
-	_, err := exec.LookPath("claude")
-	check("claude is installed", err)
+	a := c.agent()
+	_, err := exec.LookPath(a.command)
+	check("agent "+a.command+" is installed", err)
+	if c.Agent != "claude" {
+		for _, k := range a.secrets {
+			if v, err := c.secretValue(k); v == "" {
+				check("agent secret "+k, fmt.Errorf("it is not set %v", err))
+			}
+		}
+	}
 	info, err := os.Stat(c.Runbook)
 	if err == nil && info.Size() == 0 {
 		err = errors.New("it is empty")

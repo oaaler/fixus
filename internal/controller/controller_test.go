@@ -63,9 +63,6 @@ not json
 	if report != "RESULT: fixed - ok" || r.Seconds != 1.5 || r.Turns != 3 || r.Cost != 0.25 {
 		t.Errorf("got %q %+v", report, r)
 	}
-	if len(r.Actions) != 2 || r.Actions[0] != (used{"vps", "restart", true}) || r.Actions[1] != (used{"home", "logs-grep", false}) {
-		t.Errorf("actions: %+v", r.Actions)
-	}
 }
 
 func TestReportLines(t *testing.T) {
@@ -163,5 +160,16 @@ func TestHeartbeatGetsEnv(t *testing.T) {
 	c.heartbeat("true")
 	if b, _ := os.ReadFile(dir + "/out"); string(b) != "true there\n" {
 		t.Errorf("got %q", b)
+	}
+}
+
+func TestActionsOfARun(t *testing.T) {
+	work := t.TempDir()
+	noteAction(work, "vps", "restart", 2)
+	noteAction(work, "home", "logs-grep", 0)
+	noteAction(work, "vps", "status", 255)
+	got := actionsOf(work)
+	if len(got) != 3 || got[0] != (used{"vps", "restart", true}) || got[1] != (used{"home", "logs-grep", false}) || got[2].Refused {
+		t.Errorf("got %+v", got)
 	}
 }

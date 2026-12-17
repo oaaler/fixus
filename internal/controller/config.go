@@ -1,4 +1,4 @@
-// Package controller asks the monitoring what fails, lets Claude look at it, and tells you what happened.
+// Package controller asks the monitoring what fails, lets an agent look at it, and tells you what happened.
 package controller
 
 import (
@@ -26,6 +26,8 @@ type Config struct {
 	MonitorURL   string `toml:"monitor_url"`
 	Notifier     string
 	NotifierURL  string      `toml:"notifier_url"`
+	Agent        string      // claude, or a program of your own
+	AgentSecrets []string    `toml:"agent_secrets"`
 	Heartbeat    string      // a command, run with "true" or "false <reason>"
 	WebDomains   []string    `toml:"web_domains"`
 	SkipChecks   conf.Regexp `toml:"skip_checks"`
@@ -38,17 +40,17 @@ type Config struct {
 	KnownHosts   string `toml:"known_hosts"`
 	Hosts        map[string]string
 	KnownFixes   map[string]string `toml:"known_fixes"`
-	Env          map[string]string // for your own monitor, notifier and heartbeat
+	Env          map[string]string // for your own programs
 	Claude       struct {
-		Model     string
-		MaxTurns  int           `toml:"max_turns"`
-		TimeLimit conf.Duration `toml:"time_limit"`
+		Model    string
+		MaxTurns int `toml:"max_turns"`
 	}
 	Limits struct {
 		RunsPerHour    int `toml:"runs_per_hour"`
 		Parallel       int
 		RetryAfter     conf.Duration `toml:"retry_after"`
 		SlowRetryAfter conf.Duration `toml:"slow_retry_after"`
+		TimeLimit      conf.Duration `toml:"time_limit"`
 	}
 	Metrics struct{ File, OTLP string }
 	Standby struct {
@@ -79,7 +81,7 @@ func open() (*Controller, error) {
 	c.Monitor, c.Notifier = "gatus", "stdout"
 	c.Secrets, c.Runbook, c.Notes, c.KnownHosts = "secrets.env", "runbook.md", "notes.md", "~/.ssh/known_hosts"
 	c.SlowChecks = conf.MustRegexp("^Updates / ")
-	c.Claude.Model, c.Claude.MaxTurns, c.Claude.TimeLimit.Duration = "sonnet", 80, 75*time.Minute
+	c.Agent, c.Claude.Model, c.Claude.MaxTurns, c.Limits.TimeLimit.Duration = "claude", "sonnet", 80, 75*time.Minute
 	c.Limits.RunsPerHour, c.Limits.Parallel = 6, 2
 	c.Limits.RetryAfter.Duration, c.Limits.SlowRetryAfter.Duration = time.Hour, 24*time.Hour
 	c.Metrics.File = filepath.Join(c.state, "metrics.prom")
@@ -202,7 +204,7 @@ func (c *Controller) sshKey(h string) (string, error) {
 	return file, errors.Join(os.MkdirAll(c.runtime, 0o700), sys.Write(file, string(text), 0o600))
 }
 
-// on runs an action on a host and returns its exit code. inside is the folder of a run, when Claude asks.
+// on runs an action on a host and returns its exit code. inside is the folder of a run, when the agent asks.
 func (c *Controller) on(h, inside string, out, errOut io.Writer, args ...string) int {
 	if inside != "" {
 		ids, err := problemIDs(inside)

@@ -172,13 +172,13 @@ func controllerTOML(o *oldConfig) string {
 	w.section("claude", func() {
 		w.text("MODEL", "model")
 		w.int("MAX_TURNS", "max_turns")
-		w.text("TIME_LIMIT", "time_limit")
 	})
 	w.section("limits", func() {
 		w.int("MAX_RUNS_PER_HOUR", "runs_per_hour")
 		w.int("MAX_PARALLEL", "parallel")
 		w.seconds("RETRY_AFTER", "retry_after")
 		w.seconds("SLOW_RETRY_AFTER", "slow_retry_after")
+		w.text("TIME_LIMIT", "time_limit")
 	})
 	w.section("metrics", func() {
 		w.text("METRICS_FILE", "file")

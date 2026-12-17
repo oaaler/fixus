@@ -5,7 +5,7 @@ set -euo pipefail
 case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; *) echo "only x86_64 and aarch64 are supported" >&2; exit 1 ;; esac
 repo=https://github.com/oaaler/fixus/releases bin=$HOME/.local/bin
 from=$repo/latest/download; [[ -z ${1:-} ]] || from=$repo/download/v${1#v}
-if [[ -e $bin/fixus ]] && ! "$bin/fixus" help 2>/dev/null | grep "let Claude fix failing checks" > /dev/null; then
+if [[ -e $bin/fixus ]] && ! "$bin/fixus" help 2>/dev/null | grep "fix failing checks" > /dev/null; then
     echo "not replacing $bin/fixus, which is another program; move it away first" >&2; exit 1
 fi
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; cd "$tmp"

@@ -1,4 +1,4 @@
-// fixus lets Claude fix failing checks, without giving it a shell.
+// fixus lets an AI agent fix failing checks, without giving it a shell.
 package main
 
 import (
@@ -28,9 +28,9 @@ func run(name string, args []string) int {
 		return report(secrets.Edit(args[0]))
 	}
 	if len(args) > 0 {
-		// Claude may run every "fixus ..." command, so it must not reach these. Scripts have FIXUS_DIR; Claude doesn't.
+		// The agent may run every "fixus ..." command, so it must not reach these. Scripts have FIXUS_DIR; it doesn't.
 		if (strings.HasPrefix(args[0], "__") || args[0] == "install-host") && os.Getenv("FIXUS_INSIDE_RUN") != "" && os.Getenv("FIXUS_DIR") == "" {
-			return report(host.Refusal("not for Claude"))
+			return report(host.Refusal("not from inside a run"))
 		}
 		switch args[0] {
 		case "install-host":
