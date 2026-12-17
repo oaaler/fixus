@@ -23,6 +23,7 @@ nav = [
 language = "en"
 logo = "assets/logo.svg"
 favicon = "assets/icon.svg"
+custom_dir = "overrides"
 font.text = "Alegreya Sans"
 font.code = "JetBrains Mono"
 features = [
@@ -43,25 +44,44 @@ features = [
   "navigation.tracking",
   "search.highlight",
 ]
+[project.theme.icon]
+repo = "legion/gladius"
+edit = "legion/stylus"
+view = "legion/eye"
+previous = "legion/arrow-left"
+next = "legion/arrow-right"
+[project.theme.icon.admonition]
+note = "legion/scroll"
+abstract = "legion/scroll"
+info = "legion/eye"
+tip = "legion/flame"
+success = "legion/shield-check"
+question = "legion/shield-question"
+warning = "legion/shield-warn"
+failure = "legion/shield-cross"
+danger = "legion/skull"
+bug = "legion/bug"
+example = "legion/formation"
+quote = "legion/quote"
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"
 primary = "custom"
 accent = "custom"
-toggle.icon = "lucide/sun-moon"
+toggle.icon = "legion/sol-luna"
 toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
 primary = "custom"
 accent = "custom"
-toggle.icon = "lucide/sun"
+toggle.icon = "legion/sun"
 toggle.name = "Switch to dark mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 primary = "custom"
 accent = "custom"
-toggle.icon = "lucide/moon"
+toggle.icon = "legion/moon"
 toggle.name = "Switch to system preference"
 [project.markdown_extensions]
 abbr = {}
