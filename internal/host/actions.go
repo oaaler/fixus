@@ -294,10 +294,11 @@ func units(h *Host, _ []string) error {
 	for i := range h.rows {
 		c := &h.rows[i]
 		if u := (unit{name: c.name, c: c}); h.allowed(u) {
+			name, also := c.name, ""
 			if c.service != "" {
-				u.name = c.service
+				name, also = c.service, " "+c.name
 			}
-			h.say("%-28s %s (container %s)%s", u.name, c.state, c.name, note(u))
+			h.say("%-28s %s (container%s%s)", name, c.state, also, note(u))
 		}
 	}
 	return nil
