@@ -150,7 +150,7 @@ loop() { "$F" run "$@" 2>&1; }
 runs() { grep -c '^claude' "$CALLS"; }
 age() { awk -F'\t' -v OFS='\t' -v s="$1" '{ $1 -= s } 1' "$S/$2" > "$T/x"; cp "$T/x" "$S/$2"; }
 restarts() { grep -c -- '--user restart --no-block app.service' "$CALLS"; }
-: > "$CALLS"; : > "$T/failing"; loop; ok "all green: no Claude" "$(runs)" 0
+: > "$CALLS"; : > "$T/failing"; loop; ok "all green: no the agent" "$(runs)" 0
 printf 'Apps / App: down\nApps / Other: IGNORE_ME\n' > "$T/failing"
 has "dry run prints the prompt" "$(loop --dry-run --fake 'Apps / App: down')" "my runbook"
 echo "not_fixed" > "$T/verdict"; echo "home restart app" > "$T/commands"
@@ -160,7 +160,7 @@ hasnt "skipped check isn't in the job" "$(head -n 4 "$T/prompt")" "IGNORE_ME"
 ok "restarted once" "$(restarts)" 1
 has "notified" "$(< "$T/notified")" "couldn't fix"
 has "wish in the notification" "$(< "$T/notified")" "Would have helped: read the app settings"
-hasnt "Claude gets no tokens" "$(< "$T/claude-env")" "TOKEN=s3cret"
+hasnt "the agent gets no tokens" "$(< "$T/claude-env")" "TOKEN=s3cret"
 loop; ok "not again within the hour" "$(runs)" 1
 age 4000 attempts; loop; ok "again after an hour" "$(runs)" 2
 ok "but no second restart for the same problem" "$(restarts)" 1
@@ -179,11 +179,11 @@ has "metrics: wishes" "$p" 'fixus_access_wanted{slug="app-settings",what="read t
 has "metrics: refused action" "$p" 'fixus_actions_total{host="home",action="restart",outcome="refused"} 2'
 has "history" "$("$F" history 1)" "needs_human  Apps / App"
 echo fixed > "$T/verdict"; : > "$T/silent"; age 90000 attempts; loop >/dev/null; has "no result is reported" "$(< "$T/notified")" "fixus: failed"
-has "Claude can't reset its limits" "$(FIXUS_INSIDE_RUN=1 "$F" home run-fixed 2>&1)" "refused"
-has "Claude can't use the helpers" "$(FIXUS_INSIDE_RUN=1 "$F" __host uctl restart app 2>&1)" "refused"
+has "the agent can't reset its limits" "$(FIXUS_INSIDE_RUN=1 "$F" home run-fixed 2>&1)" "refused"
+has "the agent can't use the helpers" "$(FIXUS_INSIDE_RUN=1 "$F" __host uctl restart app 2>&1)" "refused"
 has "or read secrets" "$(FIXUS_INSIDE_RUN=1 "$F" __secrets "$C/secrets.env" 2>&1)" "refused"
-has "Claude can't pause" "$(FIXUS_INSIDE_RUN=1 "$F" pause 2>&1)" "refused"
-has "Claude can't start the loop" "$(FIXUS_INSIDE_RUN=1 "$F" run --dry-run 2>&1)" "refused"
+has "the agent can't pause" "$(FIXUS_INSIDE_RUN=1 "$F" pause 2>&1)" "refused"
+has "the agent can't start the loop" "$(FIXUS_INSIDE_RUN=1 "$F" run --dry-run 2>&1)" "refused"
 has "and is marked as inside one" "$(< "$T/claude-env")" "FIXUS_INSIDE_RUN=$T/run/fixus/runs/"
 has "unknown host" "$("$F" mars restart app 2>&1)" "unknown host"
 has "doctor lists every problem" "$(NOTIFIER=/nope loopconf; "$F" doctor 2>&1)" "FAIL  notifier /nope"
@@ -199,7 +199,7 @@ X
 chmod +x "$C/my-agent"; rm -f "$T/silent"; printf 'MY_KEY=k3y\nOTHER=n0\n' > "$T/agent.env"
 own=('limits.runs_per_hour = 99' 'plain_secrets = true' "secrets = \"$T/agent.env\"" 'agent = "my-agent"' 'agent_secrets = ["MY_KEY"]' 'env.WHERE = "there"')
 loopconf "${own[@]}"; n=$(runs); age 90000 attempts; loop > /dev/null
-ok "another agent instead of Claude" "$(runs)" "$n"
+ok "another agent instead of the agent" "$(runs)" "$n"
 has "its report is read" "$(tail -n 1 "$S/history.jsonl")" '"result":"needs_human"'
 has "with what it used" "$(tail -n 1 "$S/history.jsonl")" '"actions":[{"host":"home","action":"status","refused":false},{"host":"home","action":"restart","refused":true}]'
 ok "it gets the prompt" "$(< "$C/agent-prompt")" 1
@@ -242,17 +242,17 @@ has "and the port" "$(< "$T/ssh-args")" "-p 2222 -- me@vps restart app"
 echo "== pause, limits, known fixes"
 loopconf; rm -f "$T/silent"; rm -rf "$S"; : > "$CALLS"
 echo not_fixed > "$T/verdict"; printf 'Apps / App: down\nApps / Slow: late\n' > "$T/failing"; loop > /dev/null
-"$F" pause 2h > /dev/null; loop > /dev/null; ok "paused: no Claude" "$(runs)" 0
+"$F" pause 2h > /dev/null; loop > /dev/null; ok "paused: no the agent" "$(runs)" 0
 has "metrics: paused" "$(< "$S/metrics.prom")" "fixus_paused 1"
 echo $(($(date +%s) - 5)) > "$S/paused"; known=('[known_fixes]' '"Apps / App" = "home start app"' '"Apps / Slow" = "home reload busy"'); loopconf "${known[@]}"
-loop > /dev/null; ok "pause ends; the refused known fix goes to Claude" "$(runs)" 1
+loop > /dev/null; ok "pause ends; the refused known fix goes to the agent" "$(runs)" 1
 has "with what was tried" "$(< "$T/prompt")" "Apps / Slow: late (already tried, didn't help: fixus home reload busy)"
 hasnt "the other one waits a round" "$(sed -n 1,4p "$T/prompt")" "Apps / App"
 echo 'Apps / Slow: late' > "$T/failing"; loop > /dev/null
 has "known fix worked" "$(< "$T/notified")" "Known fix: fixus home start app"
 has "and is in the history" "$("$F" history 1)" "fixed  Apps / App"
 printf 'Apps / App: down\n' > "$T/failing"; loop > /dev/null; loop > /dev/null; n=$(runs); loop > /dev/null
-ok "known fix didn't help: Claude" "$(runs)" $((n + 1))
+ok "known fix didn't help: the agent" "$(runs)" $((n + 1))
 has "told so" "$(< "$T/prompt")" "already tried, didn't help: fixus home start app"
 loopconf 'limits.runs_per_hour = 2' "${known[@]}"; age 4000 attempts; n=$(runs); loop > /dev/null
 ok "run limit" "$(runs)" "$n"; has "says so" "$(< "$T/notified")" "2 runs in the last hour"
@@ -265,17 +265,17 @@ mkdir -p "$R/busy"; echo 'Apps / One' > "$R/busy/checks"; exec 5> "$R/busy/lock"
 loop > /dev/null; ok "a check that is being worked on isn't given out again" "$(runs)" 0
 printf 'Apps / One: down\nApps / Two: down\n' > "$T/failing"; loop > /dev/null; loop > /dev/null
 ok "another one doesn't wait for it" "$(runs)" 1
-has "and Claude knows about the other run" "$(grep -A1 'Other fixus runs' "$T/prompt")" "- Apps / One"
+has "and the agent knows about the other run" "$(grep -A1 'Other fixus runs' "$T/prompt")" "- Apps / One"
 has "metrics: busy" "$(< "$S/metrics.prom")" "fixus_loop_running 1"
 mkdir -p "$R/busy2"; exec 6> "$R/busy2/lock"; flock 6; rm "$S/attempts"
 has "not more than MAX_PARALLEL" "$(loop)" "2 runs busy"; exec 6>&-
-exec 5>&-; loop > /dev/null; has "a worker that died is cleaned up" "$(ls "$R")" ""; ok "and its check goes to Claude" "$(tail -n 1 <<< "$(cut -f2 "$S/attempts")")" "Apps / Two"
+exec 5>&-; loop > /dev/null; has "a worker that died is cleaned up" "$(ls "$R")" ""; ok "and its check goes to the agent" "$(tail -n 1 <<< "$(cut -f2 "$S/attempts")")" "Apps / Two"
 has "its check" "$(< "$S/attempts")" "Apps / One"
 mkdir "$R/never"; echo 'Apps / One' > "$R/never/checks"; touch -d '10 minutes ago' "$R/never"; loop > /dev/null
 ok "a worker that never started too" "$(ls "$R")" ""
 has "a finished run can't act" "$(FIXUS_INSIDE_RUN=$R/gone "$F" home restart app 2>&1)" "this run has ended"
 loopconf 'standby.for = "main"'; rm "$S/attempts"; n=$(runs)
-"$F" home beat main; has "standby waits" "$(loop)" "main is on duty"; ok "without Claude" "$(runs)" "$n"
+"$F" home beat main; has "standby waits" "$(loop)" "main is on duty"; ok "without the agent" "$(runs)" "$n"
 touch -d '1 hour ago' "$S/host/controllers/main"; loop > /dev/null; ok "and takes over" "$(runs)" $((n + 1))
 loopconf 'standby.beat_to = ["home"]' 'standby.name = "main"'; loop > /dev/null
 has "the main one tells it is alive" "$(act controllers)" "main 0"; loopconf
@@ -347,7 +347,7 @@ has "setup won't overwrite" "$(setup init < /dev/null)" "exists already"
 has "new hosts only watch" "$(cat "$T/new/.config/fixus/host.toml")" 'mode = "watch"'
 has "host name can't be a command" "$(setup host add history me@x)" "pick another name"
 has "bad destination" "$(setup host add vps '-oProxyCommand=x')" "usage"
-has "Claude can't add hosts" "$(FIXUS_INSIDE_RUN=1 setup host add vps me@x)" "refused"
+has "the agent can't add hosts" "$(FIXUS_INSIDE_RUN=1 setup host add vps me@x)" "refused"
 
 echo "== migrate"
 O=$T/old; mkdir -p "$O/upgrades.d"

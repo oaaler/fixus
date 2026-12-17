@@ -18,16 +18,16 @@ import (
 	"github.com/oaaler/fixus/internal/sys"
 )
 
-const usage = `fixus: let an AI agent fix failing checks. Also the only command that the agent may run.
+const usage = `fixus: fix failing checks with an AI agent, whose only command is this one.
   fixus run                      one round: monitor, agent, fix, notify (from a timer); --dry-run, --fake
   fixus init                     set up this machine, step by step
   fixus host add <name> <user@host[:port]>   set up another machine, or update fixus there
   fixus <host> <action> [args]   run an action on a host ("fixus <host> help" lists them)
   fixus monitor [--all]          what the monitoring says is failing
   fixus hosts                    the hosts in your config
-  fixus needs                    what the agent was missing to solve things, most wanted first
+  fixus needs                    what fixus was missing to solve things, most wanted first
   fixus history [n]              the last runs: when, result, checks, what happened
-  fixus pause [2h], resume       stop calling the agent for a while
+  fixus pause [2h], resume       do nothing for a while
   fixus doctor                   check the setup
   fixus migrate [folder]         turn the old fixus.conf and host.conf into TOML
   fixus version`

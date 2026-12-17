@@ -1,6 +1,6 @@
 # What protects you, and what doesn't
 
-**The agent can only run `fixus`.** Claude Code, the default, denies every other command, file access and tool.
+**The agent can only run `fixus` commands.** Claude Code, the default, denies every other command, file access and tool.
 Web pages are limited to the sites in `web_domains`. If you plug in [another agent](extending.md#agents), this
 part is up to that agent; the rest of this page still holds.
 

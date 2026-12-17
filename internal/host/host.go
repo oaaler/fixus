@@ -60,7 +60,7 @@ type Config struct {
 	}
 }
 
-// Refusal is what Claude gets to read when something isn't allowed.
+// Refusal is what the agent gets to read when something isn't allowed.
 type Refusal string
 
 func (r Refusal) Error() string { return "refused: " + string(r) }
@@ -74,7 +74,7 @@ type Host struct {
 	state    string
 	remote   bool
 	out, err io.Writer
-	problems []string // ids of the failing checks, when Claude asks; empty for a person
+	problems []string // ids of the failing checks, when the agent asks; empty for a person
 	args     []string
 	actions  []action
 	rows     []container

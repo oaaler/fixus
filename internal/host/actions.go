@@ -58,7 +58,7 @@ var core = []action{
 	changes("reload <unit>", "re-read the config without stopping", reload),
 	changes("start <unit>", "start a stopped unit; does nothing when it runs", start),
 	changes("restart <unit>", "last resort; refused while the app is in use", restart),
-	changes("approve <number>", "run something that waits for approval (a person, not the agent)", approve),
+	changes("approve <number>", "run something that waits for approval (only a person can)", approve),
 	reads("controllers", "controllers this host has heard from, and how many seconds ago", controllers),
 	reads("pending", "what waits for approval", showPending),
 	reads("audit [lines]", "every change that was made or refused here", audit),

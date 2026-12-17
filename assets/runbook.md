@@ -1,6 +1,6 @@
 # Runbook
 
-Claude follows this. Write down what you would do yourself, one line per check.
+fixus follows this. Write down what you would do yourself, one line per check.
 
 | Check | What it means, what to do |
 |---|---|

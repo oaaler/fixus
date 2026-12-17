@@ -20,13 +20,13 @@ for another secrets file. YAML and JSON files with flat keys work too.
 
 | Name | For |
 |---|---|
-| `CLAUDE_CODE_OAUTH_TOKEN` | Claude, from `claude setup-token`. Or use `ANTHROPIC_API_KEY`. Leave both empty to use your normal login. |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code, from `claude setup-token`. Or use `ANTHROPIC_API_KEY`. Leave both empty to use your normal login. |
 | `PUSHOVER_APP_TOKEN`, `PUSHOVER_USER_KEY` | the Pushover notifier |
 | `NTFY_URL`, `NTFY_TOKEN` | the ntfy notifier |
 | `KUMA_API_KEY` | the Uptime Kuma monitor |
 | `FIXUS_SSH_KEY_<HOST>_B64` | the SSH key of a remote host: `base64 -w0 < key`. `FIXUS_SSH_KEY_B64` is one for all. |
 
-Variables that are already set win, so systemd credentials or another secret manager work too. Claude itself
+Variables that are already set win, so systemd credentials or another secret manager work too. Claude Code
 only gets its own login token, and [another agent](extending.md#agents) only what `agent_secrets` names.
 
 Actions can read an encrypted file on their host with `load_secrets <file>`; see [Extending](extending.md).

@@ -6,8 +6,8 @@ Fixed · in · place
 
 </div>
 
-**Fixes failing Gatus checks with an AI agent, without giving it a shell.** It uses Claude unless you plug in
-[another agent or model](extending.md#agents). Uptime Kuma and Alertmanager work too.
+**Fixes failing Gatus checks with an AI agent, without giving it a shell.** Claude Code does the thinking, or
+[any agent or model you plug in](extending.md#agents). Uptime Kuma and Alertmanager work too.
 
 <div class="wide" markdown>
 
@@ -24,10 +24,10 @@ flowchart LR
 </div>
 
 1. A timer asks your monitoring what is failing.
-2. If something stays broken, the agent reads the logs, finds the cause and tries the gentlest fix that could work.
+2. If something stays broken, fixus reads the logs, finds the cause and tries the gentlest fix that could work.
 3. You get one message saying what happened.
 
-Its only command is `fixus`, which does exactly what you listed and nothing else. It starts in watch mode, where
+The agent behind it has one command, `fixus`, which does exactly what you listed and nothing else. It starts in watch mode, where
 it only tells you what it would do.
 
 ## Start

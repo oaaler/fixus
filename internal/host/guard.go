@@ -1,7 +1,7 @@
 package host
 
 // What every action that changes something goes through. The host keeps these rules itself, so they hold for
-// any number of controllers. A controller puts "@<id>.<id>" in front of what Claude runs, one id per failing
+// any number of controllers. A controller puts "@<id>.<id>" in front of what the agent runs, one id per failing
 // check. Without that it is a person, and only the lock and the log apply.
 
 import (

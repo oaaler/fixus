@@ -87,7 +87,7 @@ func (c *Controller) collect() []metric {
 		out = append(out, m)
 	}
 	add("loop_last_run_timestamp_seconds", "gauge", "When the loop last ran", float64(last))
-	add("loop_running", "gauge", "Agent runs that are busy now", float64(len(c.busy())))
+	add("loop_running", "gauge", "Runs that are busy now", float64(len(c.busy())))
 	add("paused", "gauge", "1 while fixus is paused", b2f(paused(c.state)))
 	add("monitor_up", "gauge", "1 when the monitoring answered", b2f(up))
 	add("checks_failing", "gauge", "Checks that fail now", failing)
@@ -114,21 +114,21 @@ func (c *Controller) collect() []metric {
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(results)) {
-		add("runs_total", "counter", "Agent runs by result", results[k], "result", k)
+		add("runs_total", "counter", "Runs by result", results[k], "result", k)
 	}
 	if len(h) > 0 {
 		if code := slices.Index([]string{"fixed", "not_fixed", "needs_human", "failed"}, h[len(h)-1].Result); code >= 0 {
 			add("last_run_result", "gauge", "0 fixed, 1 not fixed, 2 needs a person, 3 no result", float64(code))
 		}
 	}
-	add("run_seconds_total", "counter", "Time the agent worked", seconds)
+	add("run_seconds_total", "counter", "Time fixus worked", seconds)
 	add("run_cost_usd_total", "counter", "Cost at API prices", cost)
 	for a, n := range actions {
 		outcome := "done"
 		if a.Refused {
 			outcome = "refused"
 		}
-		add("actions_total", "counter", "Actions the agent used", n, "host", a.Host, "action", a.Action, "outcome", outcome)
+		add("actions_total", "counter", "Actions fixus used", n, "host", a.Host, "action", a.Action, "outcome", outcome)
 	}
 	recent := slices.DeleteFunc(slices.Clone(h), func(r record) bool { return r.T <= now.Unix()-30*86400 })
 	for _, r := range sys.Last(recent, 100) {
@@ -136,7 +136,7 @@ func (c *Controller) collect() []metric {
 			"run", r.Run, "result", r.Result, "checks", strings.Join(r.Checks, ", "), "summary", r.Summary)
 	}
 	for _, w := range c.wishes() {
-		add("access_wanted", "gauge", "Runs in which the agent missed this access", float64(w.n), "slug", w.slug, "what", w.what, "why", w.why)
+		add("access_wanted", "gauge", "Runs in which fixus missed this access", float64(w.n), "slug", w.slug, "what", w.what, "why", w.why)
 	}
 	for _, l := range sys.Lines(c.file("hosts-up")) {
 		if name, up, ok := strings.Cut(l, "\t"); ok {

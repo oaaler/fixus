@@ -14,13 +14,13 @@ action_cache_clear() {
 }
 ```
 
-- In a `.sh` file, `cache-clear` calls `action_cache_clear`. The comment is what the agent sees in `help`.
+- In a `.sh` file, `cache-clear` calls `action_cache_clear`. The comment is its text in `help`.
 - `#+:` changes something, `#:` only reads. Actions that change something go through the host's
   [mode and limits](limits.md).
 - A script in any other language needs the same comments and must be executable. It gets the name of the action and
   its arguments.
 - There are at most two arguments, limited to letters, digits and `_ . @ -`. Check them against a list anyway.
-- Make it narrow: one app, one effect. The agent will use whatever you add.
+- Make it narrow: one app, one effect. fixus will use whatever you add.
 - What a script prints is filtered for things that look like credentials.
 
 | Helper in `.sh` files | |
@@ -32,7 +32,7 @@ action_cache_clear() {
 | `engine <command>` | `docker` or `podman`, as that owner |
 | `container_of <unit>` | the name of its container |
 | `uctl <verb> <unit>` | `status`, `is-active`, `start` or `restart` |
-| `refuse <reason>` | stops; the agent reads the reason |
+| `refuse <reason>` | stops, and says why |
 | `load_secrets <file>` | reads a sops file into the environment |
 
 Settings for your scripts go in `host.toml`, and reach them as environment variables:
@@ -121,5 +121,5 @@ lot in how well they read logs.
 
 ## The prompt
 
-Put extra rules for the agent in `~/.config/fixus/notes.md`, and what to do per check in `runbook.md`. See the
+Put extra rules in `~/.config/fixus/notes.md`, and what to do per check in `runbook.md`. See the
 result with `fixus run --dry-run --fake "name: error"`.

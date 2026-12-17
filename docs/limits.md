@@ -3,13 +3,13 @@
 Each host keeps its own rules, in its `host.toml`. They hold no matter how many controllers talk to it.
 
 ```toml
-mode = "ask"             # watch: the agent reads and tells you what it would do
+mode = "ask"             # watch: fixus reads and tells you what it would do
                          # ask: you approve each change
                          # act: it does it
 jobs = ["backup"]        # running these again is normal, so it doesn't count as a restart
 
 [limits]
-changes_per_hour = 10    # that the agent may make on this host
+changes_per_hour = 10    # that fixus may make by itself on this host
 restart_every = "24h"    # one restart per unit and problem, until it is fixed
 ```
 
@@ -26,7 +26,7 @@ On the controller, in `fixus.toml`:
 
 ```toml
 [limits]
-runs_per_hour = 6        # agent runs. You get one message when it's reached.
+runs_per_hour = 6        # You get one message when it's reached.
 parallel = 2             # runs at the same time
 time_limit = "75m"       # per run
 
@@ -37,7 +37,7 @@ time_limit = "75m"       # per run
 - **Runs at the same time:** new failures don't wait for a long upgrade. Checks that fail together go to one run,
   and each run knows what the others are working on.
 - **Known fixes** are tried once before the agent is asked, under the same limits. If the check is still failing at
-  the next round, the agent takes over and is told what was tried.
+  the next round, it takes over and is told what was tried.
 
 **Off switch:** `fixus pause`, or `fixus pause 2h`. `fixus resume` turns it on again.
 

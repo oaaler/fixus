@@ -13,7 +13,7 @@ var (
 	userinfo = regexp.MustCompile(`(://[^:/@\s]*:)[^@/\s]+@`)
 )
 
-// Redact masks what looks like a credential: output goes to Claude and into a transcript.
+// Redact masks what looks like a credential: output goes to the agent and into a transcript.
 func Redact(s string) string {
 	s = bearer.ReplaceAllString(s, "$1 ***")
 	s = keyValue.ReplaceAllStringFunc(s, func(m string) string {

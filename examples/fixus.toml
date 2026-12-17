@@ -5,14 +5,14 @@ notifier = "stdout"                        # or pushover, ntfy, or the path of y
 # agent = "claude"                         # Claude Code, or the path of your own: see docs/extending.md
 # agent_secrets = ["OPENAI_API_KEY"]       # the only secrets your own agent gets
 # notifier_url = "https://ntfy.sh/my-topic"
-web_domains = ["github.com"]               # sites the agent may read (only Claude), such as release notes
-# skip_checks = "NEEDS_MIGRATION"          # regex on "name: error": never given to the agent
+web_domains = ["github.com"]               # sites fixus may read (only with Claude Code), such as release notes
+# skip_checks = "NEEDS_MIGRATION"          # regex on "name: error": never looked into
 # slow_checks = "^Updates / "              # regex on the name: tried once a day
 # heartbeat = "heartbeat"                  # a command, run with "true" or "false <reason>" after each round
 # secrets = "secrets.env"                  # relative to this folder
 # plain_secrets = false                    # true: an unencrypted file is fine
 # runbook = "runbook.md"
-# notes = "notes.md"                       # extra rules for the agent
+# notes = "notes.md"                       # extra rules
 # known_hosts = "~/.ssh/known_hosts"
 # ssh_key = "~/.ssh/fixus"                 # one key of your own, instead of one per host in the secrets
 

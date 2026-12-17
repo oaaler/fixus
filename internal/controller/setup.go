@@ -114,14 +114,14 @@ func initialize() error {
 		}
 		topic = fmt.Sprintf("notifier_url = %q\n", t)
 	}
-	if err := askSecret(store, "CLAUDE_CODE_OAUTH_TOKEN", "Claude token from 'claude setup-token', or empty to use your own login"); err != nil {
+	if err := askSecret(store, "CLAUDE_CODE_OAUTH_TOKEN", "Claude Code token from 'claude setup-token', or empty to use your own login"); err != nil {
 		return err
 	}
 	text := fmt.Sprintf(`# Every setting is in examples/fixus.toml.
 monitor = %q
 monitor_url = %q
 notifier = %q
-%sweb_domains = ["github.com"]      # sites Claude may read, such as release notes
+%sweb_domains = ["github.com"]      # sites fixus may read, such as release notes
 
 [hosts]
 home = "local"
@@ -136,7 +136,7 @@ home = "local"
 	fmt.Printf("\nWrote %s. On this machine fixus may restart:\n", file)
 	host.Run([]string{"units"}, false, os.Stdout, os.Stderr)
 	fmt.Printf(`
-It starts in watch mode: Claude only tells you what it would do. Change mode in %[1]s/host.toml
+It starts in watch mode: fixus only tells you what it would do. Change mode in %[1]s/host.toml
 when you trust it. What you would do yourself goes in %[1]s/runbook.md.
 
   fixus doctor
@@ -278,7 +278,7 @@ func addHost(name, dest string) error {
 		return fmt.Errorf("%s doesn't answer yet. See docs/remote-host.md", name)
 	}
 	fmt.Printf(`
-%[1]s works, and Claude may read everything there. A new host is in watch mode: to let Claude fix things,
+%[1]s works, and fixus may read everything there. A new host is in watch mode: to let it fix things,
 set mode = "act" (or "ask") in /etc/fixus/host.toml on %[1]s. The list above is what it could restart.
 `, name)
 	return nil

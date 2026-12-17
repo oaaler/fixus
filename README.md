@@ -2,13 +2,13 @@
 
 # fixus
 
-**Fixes failing Gatus checks with an AI agent, without giving it a shell.** It uses Claude, or whatever you plug in.
+**Fixes failing Gatus checks with an AI agent, without giving it a shell.** Claude Code does the thinking, or any agent you plug in.
 
 *Fixus* is Latin for "fixed in place", and nearly rhymes with status. The icon is a *tabula ansata*, the plate that
 Romans nailed to a wall.
 
-A timer asks your monitoring what is failing. If something stays broken, a headless AI
-agent reads the logs, finds the cause and tries a fix. Its only command is `fixus`, which can do exactly what you listed and nothing else. You get one message saying what
+A timer asks your monitoring what is failing. If something stays broken, fixus
+reads the logs, finds the cause and tries a fix. The agent behind it has one command, `fixus`, which can do exactly what you listed and nothing else. You get one message saying what
 happened.
 
 ```mermaid
@@ -51,7 +51,7 @@ fixus run --dry-run --fake "Media / Jellyfin: status 502"    # shows the prompt,
 systemctl --user enable --now fixus.timer
 ```
 
-It starts in **watch mode**: the agent looks into failures and tells you what it would do. When you trust it, set
+It starts in **watch mode**: fixus looks into failures and tells you what it would do. When you trust it, set
 `mode = "act"` (or `"ask"`) in `~/.config/fixus/host.toml`.
 
 Another machine takes one command:
@@ -70,7 +70,7 @@ fixus host add vps me@vps.example.com
 | `fixus <host> logs <unit>` | any action, by hand |
 | `fixus monitor --all` | every check |
 | `fixus history` | the last runs and what happened |
-| `fixus needs` | what the agent was missing, most wanted first |
+| `fixus needs` | what fixus was missing, most wanted first |
 | `fixus pause 2h` | stop for a while; `fixus resume` |
 | `fixus <host> audit` | every change made or refused there |
 | `fixus doctor` | check the setup |
