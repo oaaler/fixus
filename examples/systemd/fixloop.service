@@ -1,0 +1,9 @@
+[Unit]
+Description=fixloop: let Claude fix failing checks
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/fixloop
+TimeoutStartSec=80min

@@ -1,0 +1,2 @@
+#!/bin/bash
+printf '%s\n%s\n' "$1" "$2" > "$FAKE/notified"

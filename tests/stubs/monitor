@@ -1,0 +1,3 @@
+#!/bin/bash
+[[ -s $FAKE/failing ]] || exit 0
+cat "$FAKE/failing"; exit 1

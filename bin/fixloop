@@ -1,0 +1,118 @@
+#!/bin/bash
+# fixloop: one round of monitor -> Claude -> fixctl -> notification. Run it from a timer.
+#   fixloop                         one round
+#   fixloop --dry-run               print the prompt; call nobody, change nothing
+#   fixloop --fake "name: error"    pretend this one check is failing (skips the waiting rules)
+set -uo pipefail
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+# shellcheck source=lib/common.sh
+source "$root/lib/common.sh"
+# shellcheck source=lib/ledger.sh
+source "$root/lib/ledger.sh"
+
+dry=false fake=
+while (( $# )); do
+    case $1 in
+        --dry-run) dry=true ;;
+        --fake) fake=${2:?--fake needs a check line}; shift ;;
+        *) sed -n '2,5s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    esac
+    shift
+done
+load_config
+mkdir -p "$state/runs" "$runtime/work"
+touch "$state"/{prev,attempts,needs-you,needs.tsv,restarts}
+
+if ! $dry; then exec 9> "$runtime/lock"; flock -n 9 || { echo "already running"; exit 0; }; fi
+
+heartbeat() { if [[ -n $HEARTBEAT ]] && ! $dry; then "$HEARTBEAT" "$@" || true; fi; }
+notify() { "$(plugin notifiers "$NOTIFIER")" "$1" "$2" || echo "notification failed" >&2; }
+names() { printf '%s\n' "${todo[@]%%: *}"; }
+in_file() { grep -qxF -- "$1" "$state/$2"; }
+
+# 1. What is failing?
+if [[ -n $fake ]]; then failing=$fake rc=1; else failing=$(run_monitor); rc=$?; fi
+case $rc in
+    0) $dry || { : > "$state/prev"; : > "$state/needs-you"; }; heartbeat true; exit 0 ;;
+    1) ;;
+    *) echo "monitor unreachable" >&2; exit 0 ;;   # nothing to act on; let the monitor's own watcher alert
+esac
+
+# 2. Which of those are worth a run? Failing twice in a row, and not tried recently.
+now=$(date +%s) current=() todo=()
+while IFS= read -r line; do
+    [[ -z $line || ( -n $SKIP_CHECKS && $line =~ $SKIP_CHECKS ) ]] && continue
+    check=${line%%: *} current+=("${line%%: *}")
+    if [[ -z $fake ]]; then
+        in_file "$check" prev || continue
+        last=$(awk -F'\t' -v c="$check" '$2 == c { t = $1 } END { print t + 0 }' "$state/attempts")
+        wait=$RETRY_AFTER
+        if [[ -n $SLOW_CHECKS && $check =~ $SLOW_CHECKS ]] || in_file "$check" needs-you; then wait=$SLOW_RETRY_AFTER; fi
+        (( now - last >= wait )) || continue
+    fi
+    todo+=("$line")
+done <<< "$failing"
+if [[ -z $fake ]] && ! $dry; then
+    printf '%s\n' "${current[@]}" > "$state/prev"
+    # Green again: forget its "needs you", so a new failure is tried right away.
+    grep -xF -f "$state/prev" "$state/needs-you" > "$state/needs-you.new"; mv "$state/needs-you.new" "$state/needs-you"
+fi
+(( ${#todo[@]} )) || { heartbeat true; exit 0; }
+
+# 3. Ask Claude. Values are put in quoted, so nothing in them is expanded.
+prompt=$(< "$root/prompts/fixer.md")
+fill() { prompt=${prompt//"{{$1}}"/"$2"}; }
+fill TODO "$(printf -- '- %s\n' "${todo[@]}")"
+fill FAILING "$failing"
+fill HOSTS "$(printf -- '- %s\n' "${!HOSTS[@]}" | sort)"
+fill SLUGS "$(cut -f3 "$state/needs.tsv" | sort -u | tail -n 60 | paste -sd' ')"
+fill NOTES "$(cat "$NOTES" 2>/dev/null)"
+fill RUNBOOK "$(cat "$RUNBOOK" 2>/dev/null)"
+if $dry; then printf '%s\n' "$prompt"; exit 0; fi
+
+names | awk -v t="$now" -v OFS='\t' '{ print t, $0 }' >> "$state/attempts"
+tail -n 500 "$state/attempts" > "$state/attempts.new" && mv "$state/attempts.new" "$state/attempts"
+load_secrets "$SECRETS" || exit 1
+for d in "${HOSTS[@]}"; do [[ $d == local ]] || { need_ssh_key || exit 1; break; }; done
+names > "$state/current-checks"
+trap 'rm -f "$state/current-checks"' EXIT
+
+allowed=('Bash(fixctl:*)') tools=Bash
+for d in "${WEB_DOMAINS[@]}"; do allowed+=("WebFetch(domain:$d)"); tools=Bash,WebFetch; done
+# Only these variables reach Claude: no notifier tokens, no SSH key.
+keep=(HOME="$HOME" PATH="$root/bin:$PATH" LANG="${LANG:-C.UTF-8}")
+for v in XDG_RUNTIME_DIR XDG_STATE_HOME XDG_CONFIG_HOME FIXCTL_CONFIG_DIR; do [[ -n ${!v:-} ]] && keep+=("$v=${!v}"); done
+for v in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY; do [[ -n ${!v:-} ]] && { keep+=("$v=${!v}"); break; }; done
+run=$(date +%Y%m%d-%H%M%S) log=$state/runs/$run.jsonl
+cd "$runtime/work" || exit 1   # outside $HOME, so no personal CLAUDE.md is picked up
+env -i "${keep[@]}" timeout "$TIME_LIMIT" claude -p "$prompt" \
+    --model "$MODEL" --max-turns "$MAX_TURNS" --tools "$tools" --permission-mode dontAsk --allowedTools "${allowed[@]}" \
+    --setting-sources project --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
+    > "$log" 2> "$state/runs/$run.err"
+rc=$?
+find "$state/runs" -type f -mtime +30 -delete
+
+# 4. Read the report, remember the outcome, tell the user.
+report=$(jq -rs 'map(select(.type == "result")) | last | .result // empty' "$log" 2>/dev/null)
+result=$(grep -oE 'RESULT: (fixed|not_fixed|needs_human).*' <<< "$report" | tail -n 1)
+checks=$(names | paste -sd, | sed 's/,/, /g')
+if [[ -z $result ]]; then
+    notify "fixloop: failed" "$checks"$'\n'"claude exit $rc, no result. $(tail -c 300 "$state/runs/$run.err")"
+    heartbeat false "claude exit $rc, no RESULT line ($run)"; exit 1
+fi
+word=${result#RESULT: } word=${word%% *}
+needs=$(grep -oP '^[\s*`-]*NEEDS:\s*\K.*\|.*\|.*' <<< "$report" | tr -d '\t`' | head -n 3)
+wish=
+if [[ -n $needs ]]; then
+    [[ -z $fake ]] && awk -F' *\\| *' -v d="$(date +%F)" -v c="$checks" -v OFS='\t' '{ print d, c, tolower($1), $2, $3 }' <<< "$needs" >> "$state/needs.tsv"
+    wish=$'\n'"Would have helped: $(head -n 1 <<< "$needs" | awk -F' *\\| *' '{ print $2 }' | cut -c1-200)"
+fi
+[[ $word == fixed ]] && forget_restarts
+if [[ -z $fake ]]; then
+    { grep -vxF -f "$state/current-checks" "$state/needs-you"
+      [[ $word == needs_human ]] && cat "$state/current-checks"; } > "$state/needs-you.new"
+    mv "$state/needs-you.new" "$state/needs-you"
+fi
+declare -A title=([fixed]="fixed" [needs_human]="needs you" [not_fixed]="couldn't fix")
+notify "fixloop: ${title[$word]}" "$checks"$'\n'"${result#* - }$wish"$'\n'"(runs/$run.jsonl)"
+heartbeat true

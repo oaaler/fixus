@@ -1,0 +1,45 @@
+# Shared by bin/fixctl and bin/fixloop: defaults, then your config, then paths.
+# shellcheck shell=bash disable=SC2034,SC2154  # shared with the scripts that source this
+config_dir=${FIXCTL_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/fixctl}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/fixctl
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/fixctl
+
+declare -A HOSTS=()                    # name -> "local" or "user@host[:port]"
+SECRETS=$config_dir/secrets.env        # sops + age encrypted; see lib/secrets.sh
+SSH_KEY=$runtime/ssh.key               # written here (memory only) from FIXCTL_SSH_KEY_B64 in the secrets
+KNOWN_HOSTS=$HOME/.ssh/known_hosts
+MONITOR=gatus                          # a name in monitors/, or a path
+NOTIFIER=stdout                        # a name in notifiers/, or a path
+HEARTBEAT=                             # optional command, run with "true" or "false <reason>"
+RUNBOOK=$config_dir/runbook.md
+NOTES=$config_dir/notes.md             # optional: extra rules for the prompt
+MODEL=sonnet MAX_TURNS=80 TIME_LIMIT=75m
+WEB_DOMAINS=()                         # sites Claude may read, such as release notes
+RETRY_AFTER=3600                       # seconds before the same check is tried again
+SLOW_RETRY_AFTER=86400                 # the same, after "needs_human" and for SLOW_CHECKS
+SLOW_CHECKS='^Updates / '              # regex on the check name
+SKIP_CHECKS=                           # regex on the whole line: never given to Claude
+RESTART_LIMIT=86400                    # one restart per unit and problem in this time
+NO_RESTART_LIMIT=()                    # units that are jobs: running them again isn't a restart
+
+die() { echo "$*" >&2; exit 2; }
+load_config() {
+    [[ -r $config_dir/fixctl.conf ]] || die "no config at $config_dir/fixctl.conf (copy examples/fixctl.conf, or run install.sh)"
+    # shellcheck disable=SC1091
+    source "$config_dir/fixctl.conf"
+    (( ${#HOSTS[@]} )) || die "HOSTS is empty in $config_dir/fixctl.conf"
+}
+# shellcheck source=lib/secrets.sh
+source "$root/lib/secrets.sh"
+need_ssh_key() {
+    [[ -r $SSH_KEY ]] && return
+    load_secrets "$SECRETS" || return 1
+    [[ -n ${FIXCTL_SSH_KEY_B64:-} ]] || { echo "no SSH key at $SSH_KEY, and no FIXCTL_SSH_KEY_B64 in $SECRETS" >&2; return 1; }
+    (umask 077; mkdir -p "$runtime"; base64 -d <<< "$FIXCTL_SSH_KEY_B64" > "$SSH_KEY")
+}
+plugin() {  # <folder> <name or path> -> path of an executable
+    local p=$2; [[ $p == */* ]] || p=$root/$1/$2.sh
+    [[ -x $p ]] || die "no such ${1%s}: $2 ($p)"
+    echo "$p"
+}
+run_monitor() { local p; p=$(plugin monitors "$MONITOR") || return 2; "$p" "$@"; }

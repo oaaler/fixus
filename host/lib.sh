@@ -1,0 +1,94 @@
+# Shared by host/fixer-actions and host/upgrade: defaults, host.conf, and helpers for actions.
+# shellcheck shell=bash disable=SC2034,SC2154
+remote=false; [[ -n ${SSH_ORIGINAL_COMMAND+x} ]] && remote=true
+refuse() { echo "refused: $*" >&2; exit 2; }
+
+if $remote || (( EUID == 0 )); then conf_dir=/etc/fixctl
+else conf_dir=${FIXCTL_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/fixctl}; [[ -r $conf_dir/host.conf ]] || conf_dir=/etc/fixctl; fi
+
+ACTIONS=()                        # extra files from host/actions/ to switch on ("core" always is)
+SERVICE_USER=                     # owner of the user units, when that isn't the user running this
+SYSTEM_UNITS=()                   # system services that may be restarted (needs passwordless sudo)
+USER_UNITS=()                     # user services that may be restarted, besides the quadlets
+ALLOW_QUADLETS=yes                # may every quadlet-generated user unit be restarted?
+NO_RESTART='^(.*-postgres(ql)?|.*-db)$'   # regex: never started or restarted
+declare -A ALIASES=()             # name in the monitoring -> unit
+declare -A HEALTH=()              # name -> local health URL
+declare -A RELOAD=()              # unit -> nginx, prometheus, or a reload_<kind> function of your own
+declare -A IN_USE=()              # unit -> a file in host/in-use/ (or your in-use.d/)
+declare -A ARR=()                 # see actions/arr.sh
+LOG_WITH_SUDO=no                  # yes when this user can't read the system journal itself
+evidence_dir=${XDG_STATE_HOME:-$HOME/.local/state}/fixctl/evidence
+
+# What a remote caller triggers must not be changeable by the account it logs in to.
+trusted() { $remote || (( EUID == 0 )) || return 0; [[ $(stat -Lc %u "$1") == 0 && $((8#$(stat -Lc %a "$1") & 8#022)) == 0 ]]; }
+load() {
+    trusted "$1" || refuse "$1 must be owned by root and not writable by others"
+    # shellcheck disable=SC1090
+    source "$1"
+}
+[[ -r $conf_dir/host.conf ]] || refuse "no host config at $conf_dir/host.conf"
+load "$conf_dir/host.conf"
+# shellcheck source=lib/secrets.sh
+source "$here/../lib/secrets.sh"
+
+action_files=()
+load_actions() {
+    local name f
+    for name in core "${ACTIONS[@]}"; do
+        [[ -r $here/actions/$name.sh ]] || refuse "host.conf: no such actions file '$name'"
+        action_files+=("$here/actions/$name.sh")
+    done
+    for f in "$conf_dir"/actions.d/*.sh; do [[ -r $f ]] && action_files+=("$f"); done
+    for f in "${action_files[@]}"; do load "$f"; done
+}
+
+if [[ -n $SERVICE_USER && $SERVICE_USER != "$(id -un)" ]]; then
+    service_uid=$(id -u "$SERVICE_USER") service_home=$(getent passwd "$SERVICE_USER" | cut -d: -f6)
+    as_user() { (cd /tmp && sudo -n -u "$SERVICE_USER" HOME="$service_home" XDG_RUNTIME_DIR="/run/user/$service_uid" "$@"); }
+else
+    service_uid=$(id -u) service_home=$HOME
+    as_user() { "$@"; }
+fi
+has() { local x=$1 y; shift; for y in "$@"; do [[ $x == "$y" ]] && return 0; done; return 1; }
+
+# Masks what looks like a credential: output goes to Claude and into a transcript.
+redact() {
+    perl -pe 's/((?:api[_-]?key|access[_-]?key|token|passw(?:or)?d|secret|session|cookie)\w*["\x27]?\s*[=:]\s*["\x27]?)(?=[^\s"\x27&,;]*\d)[^\s"\x27&,;]{8,}/$1***/ig;
+              s/\b(Bearer|Basic)\s+[\w.~+\/=-]{8,}/$1 ***/ig; s{(://[^:/@\s]*:)[^@/\s]+@}{$1***@}g'
+}
+
+is_system() { has "$1" "${SYSTEM_UNITS[@]}"; }
+may_touch() {
+    is_system "$1" || has "$1" "${USER_UNITS[@]}" && return 0
+    [[ $ALLOW_QUADLETS == yes && $(as_user systemctl --user show -p FragmentPath --value "$1.service" 2>/dev/null) == */systemd/generator/* ]]
+}
+unit=
+want_unit() {  # <name>: sets $unit to one this host allows
+    [[ -n ${1:-} ]] || refuse "which unit?"
+    unit=${1%.service}; unit=${ALIASES[$unit]:-$unit}
+    may_touch "$unit" || refuse "$unit is not a unit fixctl may touch (see 'units')"
+}
+may_start() { [[ -n $NO_RESTART && $unit =~ $NO_RESTART ]] && refuse "$unit is never started or restarted by fixctl"; return 0; }
+uctl() { if is_system "$unit"; then sudo -n systemctl "$@"; else as_user systemctl --user "$@"; fi; }
+
+sys_journal() { if [[ $LOG_WITH_SUDO == yes ]]; then sudo -n journalctl "$@"; else journalctl "$@"; fi; }
+show_logs() {  # <unit> <lines>: any service, since reading is harmless
+    local u=${1%.service}; u=${ALIASES[$u]:-$u}
+    if [[ $u == kernel ]]; then sys_journal -k -n "$2" --no-pager
+    elif ! is_system "$u" && as_user systemctl --user cat "$u.service" >/dev/null 2>&1; then
+        as_user journalctl --user -u "$u.service" -n "$2" --no-pager
+    elif systemctl cat "$u.service" >/dev/null 2>&1; then sys_journal -u "$u.service" -n "$2" --no-pager
+    else refuse "no service named $u here (see 'units' and 'failed')"; fi
+}
+
+# in_use <unit>: prints the reason and succeeds when a restart would interrupt something. An app that
+# doesn't answer counts as not in use, because then restarting it is the fix.
+in_use() {
+    local kind=${IN_USE[$1]:-} f
+    [[ -n $kind ]] || return 1
+    for f in "$conf_dir/in-use.d/$kind.sh" "$here/in-use/$kind.sh"; do
+        [[ -r $f ]] && { load "$f"; "in_use_${kind//-/_}" "$1"; return; }
+    done
+    echo "no in-use check named $kind"   # a typo in host.conf must not allow a restart
+}

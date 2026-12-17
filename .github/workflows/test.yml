@@ -1,0 +1,19 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install age and sops
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q age
+          gh release download v3.10.2 -R getsops/sops -p 'sops-v3.10.2.linux.amd64' -O sops
+          sudo install -m 755 sops /usr/local/bin/sops
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: shellcheck -x -S warning bin/* lib/*.sh host/fixer-actions host/upgrade host/*.sh host/*/*.sh monitors/* notifiers/* install.sh tests/run.sh
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # lets the upgrade tests use unshare
+      - run: tests/run.sh

@@ -1,0 +1,26 @@
+#!/bin/bash
+# fixer-actions: the only things fixctl may do on this host.
+# Runs directly for a local host. For a remote one it is the forced command of the fixctl SSH key, so the
+# request arrives in $SSH_ORIGINAL_COMMAND. Words are checked against a strict pattern and never reach a shell.
+# Every action is a function action_<name> in host/actions/*.sh (or your own actions.d/*.sh).
+set -euo pipefail
+export PATH=/usr/local/bin:/usr/bin:/bin
+here=$(dirname "$(readlink -f "$0")")
+# shellcheck source=host/lib.sh
+source "$here/lib.sh"
+
+if $remote; then read -r -a args <<< "$SSH_ORIGINAL_COMMAND"; else args=("$@"); fi
+(( ${#args[@]} <= 3 )) || refuse "too many arguments"
+for a in "${args[@]}"; do [[ $a =~ ^[A-Za-z0-9_.@][A-Za-z0-9_.@-]{0,63}$ ]] || refuse "bad argument '$a'"; done
+action=${args[0]:-help}
+load_actions
+
+if [[ $action == help ]]; then
+    echo "actions on $(hostname -s):"
+    # shellcheck disable=SC2154
+    sed -n 's/^#: *//p' "${action_files[@]}" | awk -F' *\\| *' '{ printf "  %-26s %s\n", $1, $2 }'
+    exit 0
+fi
+fn=action_${action//-/_}
+[[ $action =~ ^[a-z][a-z0-9-]*$ ]] && declare -F "$fn" >/dev/null || refuse "unknown action '$action' (try help)"
+"$fn" "${args[@]:1}"

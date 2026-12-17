@@ -1,0 +1,79 @@
+#!/bin/bash
+# upgrade <component> [version]: runs one recipe from /etc/fixctl/upgrades.d/ as root, in its own systemd
+# unit, so a dropped SSH connection can't stop it half way.
+# A recipe either fills in the variables of upgrade_image (below) or defines its own upgrade().
+# Log: /var/log/fixctl/<component>.log, result: <component>.status
+set -uo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+here=$(dirname "$(readlink -f "$0")")
+(( EUID == 0 )) || { echo "run as root (fixer-actions upgrade does this)" >&2; exit 2; }
+# shellcheck source=host/lib.sh
+source "$here/lib.sh"
+component=${1:?usage: upgrade <component> [version]} version=${2:-}
+[[ $component =~ ^[a-z][a-z0-9-]*$ ]] || refuse "bad component"
+logs=/var/log/fixctl; mkdir -p "$logs"
+exec > >(tee "$logs/$component.log") 2>&1
+log() { echo "[$(date '+%F %T')] $*"; }
+status() { echo "$*" > "$logs/$component.status"; log "$*"; }
+die() { status "failed: $*"; exit 1; }
+
+# ---- what a recipe sets ----
+VERSION_RE='^[0-9][0-9.]*$'
+IMAGE=                       # registry/name, without the tag
+TAG_SUFFIX=                  # e.g. -community
+UNITS=()                     # quadlets (without .container) that use the image
+DB=()                        # optional: (container user database), dumped first and restored on rollback
+READY_URL=''                 # or define your own ready()
+READY_TIMEOUT=900
+ready() { curl -fsS -m 10 -o /dev/null "$READY_URL" 2>/dev/null; }
+# ---- from host.conf ----
+: "${REPO:=}" "${QUADLETS:=}" "${BACKUP_DIR:=$service_home/backup/pre-upgrade}"
+: "${DEPLOY:=}"              # command that installs the quadlets from REPO and restarts what changed
+
+git_repo() { as_user git -C "$REPO" "$@"; }
+newer() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1) == "$2" ]]; }
+wait_ready() { local end=$(($(date +%s) + READY_TIMEOUT)); until ready; do (( $(date +%s) < end )) || return 1; sleep 10; done; }
+dump_db() {  # prints the path
+    local f; f=$BACKUP_DIR/${DB[0]}-$(date +%Y%m%d-%H%M%S).dump
+    as_user mkdir -p "$BACKUP_DIR"
+    as_user podman exec "${DB[0]}" pg_dump -U "${DB[1]}" -Fc --clean --if-exists "${DB[2]}" | as_user tee "$f" >/dev/null && [[ -s $f ]] && echo "$f"
+}
+restore_db() {  # <dump>: into an empty database, so no new tables are left over
+    as_user podman exec "${DB[0]}" dropdb -U "${DB[1]}" --force --if-exists "${DB[2]}" &&
+        as_user podman exec "${DB[0]}" createdb -U "${DB[1]}" -O "${DB[1]}" "${DB[2]}" &&
+        as_user podman exec -i "${DB[0]}" pg_restore -U "${DB[1]}" -d "${DB[2]}" --no-owner < "$1"
+}
+upgrade_image() {
+    local u files=() cur dump='' commit='' before
+    [[ -n $REPO && -n $QUADLETS && -n $DEPLOY && -n $IMAGE ]] || die "REPO, QUADLETS, DEPLOY and IMAGE must be set"
+    for u in "${UNITS[@]}"; do files+=("$QUADLETS/$u.container"); done
+    [[ -z $(git_repo status --porcelain -- "${files[@]}") ]] || die "${files[*]} has uncommitted changes"
+    cur=$(sed -n "s#^Image=$IMAGE:\(.*\)$TAG_SUFFIX\$#\1#p" "${files[0]}" | head -n 1)
+    newer "$cur" "$version" || die "$version is not newer than '$cur'"
+    log "$component $cur -> $version: pulling"
+    as_user podman pull -q "$IMAGE:$version$TAG_SUFFIX" >/dev/null || die "image not found"
+    if (( ${#DB[@]} )); then dump=$(dump_db) || die "database dump failed, nothing changed"; log "dump: $dump"; fi
+    git_repo pull -q --ff-only && before=$(git_repo rev-parse HEAD) || die "git pull failed, nothing changed"
+    { as_user sed -i "s#^Image=$IMAGE:.*#Image=$IMAGE:$version$TAG_SUFFIX#" "${files[@]}" &&
+        git_repo commit -q -m "$component: $version (fixctl)" -- "${files[@]}" && commit=$(git_repo rev-parse HEAD) && git_repo push -q; } || {
+        git_repo reset -q --keep "$before"; git_repo checkout -q -- "${files[@]}"
+        die "repo change failed and undone, nothing deployed"; }
+    as_user bash -c "$DEPLOY"
+    wait_ready && { status "ok $cur -> $version"; return 0; }
+
+    log "not healthy after $READY_TIMEOUT s: rolling back to $cur"
+    as_user systemctl --user stop "${UNITS[@]/%/.service}"
+    [[ -z $dump ]] || restore_db "$dump" || log "restoring the database reported errors"
+    git_repo pull -q --ff-only; git_repo revert --no-edit "$commit" && git_repo push -q
+    as_user bash -c "$DEPLOY"; as_user systemctl --user start "${UNITS[@]/%/.service}"
+    if wait_ready; then status "rolled-back to $cur ($version never became healthy)"; else status "failed: $cur isn't healthy after the rollback either; dump: ${dump:-none}"; fi
+    return 1
+}
+upgrade() { upgrade_image; }
+
+recipe=$conf_dir/upgrades.d/$component.sh
+[[ -r $recipe ]] || die "no recipe $recipe"
+load "$recipe"
+[[ -z $VERSION_RE || $version =~ $VERSION_RE ]] || die "'$version' doesn't look like a version of $component"
+status "running $version"
+upgrade

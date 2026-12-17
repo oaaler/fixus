@@ -1,0 +1,30 @@
+# Secrets
+
+`~/.config/fixctl/secrets.env` is encrypted with [sops](https://github.com/getsops/sops) and
+[age](https://github.com/FiloSottile/age). It is decrypted in memory for each run. An unencrypted file is
+refused, unless you set `ALLOW_PLAIN_SECRETS=yes` in `fixctl.conf`.
+
+```sh
+mkdir -p ~/.config/sops/age
+[ -e ~/.config/sops/age/keys.txt ] || age-keygen -o ~/.config/sops/age/keys.txt
+cp examples/secrets.env ~/.config/fixctl/secrets.env && cd ~/.config/fixctl
+sops encrypt -i --age "$(age-keygen -y ~/.config/sops/age/keys.txt)" secrets.env
+sops edit secrets.env
+```
+
+Fill in the values only after encrypting, as above, so they are never on disk in plain text. The key is read
+from `~/.config/sops/age/keys.txt`; set `SOPS_AGE_KEY_FILE` for another place, and `SECRETS` in `fixctl.conf`
+for another secrets file. YAML and JSON files with flat keys work too.
+
+| Name | For |
+|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude, from `claude setup-token`. Or use `ANTHROPIC_API_KEY`. Leave both empty to use your normal login. |
+| `PUSHOVER_APP_TOKEN`, `PUSHOVER_USER_KEY` | the Pushover notifier |
+| `NTFY_URL`, `NTFY_TOKEN` | the ntfy notifier |
+| `FIXCTL_SSH_KEY_B64` | the SSH key for remote hosts: `base64 -w0 < key` |
+
+Variables that are already set win, so systemd credentials or another secret manager work too. Claude itself
+only gets its own login token.
+
+Actions can read an encrypted file on their host with `load_secrets <file>`; see
+[restic.sh](../host/actions/restic.sh).

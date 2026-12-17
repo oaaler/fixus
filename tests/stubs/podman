@@ -1,0 +1,6 @@
+#!/bin/bash
+echo "podman $*" >> "$CALLS"
+case "$*" in
+    *pg_dump*) [[ -e $FAKE/no-dump ]] || echo "a dump" ;;
+    *pg_restore*) cat >/dev/null ;;
+esac
