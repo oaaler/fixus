@@ -240,7 +240,7 @@ func (c *Controller) on(h, inside string, out, errOut io.Writer, args ...string)
 		return wire.Call(socket, args, out, errOut)
 	}
 	if dest == "local" {
-		return host.Run(args, false, out, errOut)
+		return host.Run(args, out, errOut)
 	}
 	port := "22"
 	if i := strings.LastIndexByte(dest, ':'); i > 0 {

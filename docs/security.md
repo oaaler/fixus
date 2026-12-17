@@ -21,8 +21,9 @@ without the container, it runs as your own user, and only its own command rules 
 are filtered for things that look like credentials.
 
 **Each host limits itself.** One change at a time, a maximum per hour, one restart per problem, and a
-[watch or ask mode](limits.md). The agent can't approve, pause or reset anything. The controller tells the host
-which calls are the agent's, so these limits trust the controller; what is allowed at all doesn't.
+[watch or ask mode](limits.md). The agent can't approve, pause or reset anything. What comes in over SSH or a
+socket always counts as the agent, so even a controller that was taken over stays within these limits. Only on the
+machine itself does a host believe that you are you.
 
 What's left:
 

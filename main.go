@@ -56,7 +56,7 @@ func run(name string, args []string) int {
 			if err != nil {
 				return report(err)
 			}
-			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int { return host.Run(args, strict, out, errOut) }))
+			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int { return host.Answer(args, strict, out, errOut) }))
 		case "__get":
 			if len(args) != 2 {
 				return 2

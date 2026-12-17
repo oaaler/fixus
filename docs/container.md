@@ -43,7 +43,9 @@ systemctl --user start fixus
 podman exec fixus fixus doctor
 ```
 
-Anyone who can open the socket can use the actions, as the agent or as you. Only your own user can.
+Only your own user can open the socket. What comes through it counts as the agent, so the limits always apply and
+nothing can be approved through it: see [Modes and limits](limits.md). For that, link the program as `fixus-host`
+and use it outside the container.
 
 On a server you may want the rules in `/etc/fixus`, owned by root, as `fixus host add` makes them. Use system units
 in `/etc/systemd/system` then: in the socket, `SocketUser=` is the account that runs the container; in the service,

@@ -13,14 +13,19 @@ changes_per_hour = 10    # that fixus may make by itself on this host
 restart_every = "24h"    # one restart per unit and problem, until it is fixed
 ```
 
-Only one change happens at a time, and none while an upgrade runs. The limits don't apply when you run `fixus`
-by hand.
+Only one change happens at a time, and none while an upgrade runs. The mode and the limits don't apply to you when
+you are on the machine itself. What comes in over SSH or from a [container](container.md) always counts as the agent,
+also when you typed it, because the host can't check that.
 
 ```sh
 fixus <host> audit          # every change that was made or refused
 fixus <host> pending        # ask mode: what waits for you
-fixus <host> approve 3
+fixus <host> approve 3      # for this machine
 ```
+
+To approve something on another machine, or on one whose fixus is in a container, log in there and run
+`fixus-host approve 3`. Use the account that fixus uses, and not sudo. Other actions work the same way:
+`fixus-host restart jellyfin`.
 
 On the controller, in `fixus.toml`:
 

@@ -48,7 +48,8 @@ docker stop demo-web-1 > /dev/null
 has "status says why" "$(asrun vps status web)" "exited"
 has "watch mode" "$(asrun vps start web)" "watch mode"
 conf 'mode = "ask"'; has "ask mode" "$(asrun vps start web)" "approve 1"
-has "approve" "$(fixus vps approve 1)" "start of web requested"
+has "not over SSH" "$(fixus vps approve 1 2>&1)" "logged in on this machine"
+has "approve there" "$(/usr/local/sbin/fixus-host approve 1 2>&1)" "start of web requested"
 until_has "web is back" 200 curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8099
 conf 'mode = "act"'; before=$(docker inspect -f '{{.State.StartedAt}}' demo-web-1)
 has "restart" "$(asrun vps restart web)" "requested"

@@ -72,7 +72,8 @@ type Host struct {
 	Config
 	dir      string // config
 	state    string
-	remote   bool
+	remote   bool // only root's config counts
+	outside  bool // asked over SSH or a socket
 	out, err io.Writer
 	problems []string // ids of the failing checks, when the agent asks; empty for a person
 	args     []string
@@ -152,9 +153,20 @@ func (h *Host) trusted(path string) error {
 }
 
 // Run does one action and returns the exit code.
-func Run(args []string, remote bool, stdout, stderr io.Writer) int {
+// Run runs an action for a person, or for a controller, on this machine.
+func Run(args []string, stdout, stderr io.Writer) int {
+	return runFor(args, false, false, stdout, stderr)
+}
+
+// Answer runs an action for someone on the other end of SSH or a socket. Who that is can't be checked, so it
+// always counts as the agent: all limits apply, and it can't approve. rooted: only root's config counts.
+func Answer(args []string, rooted bool, stdout, stderr io.Writer) int {
+	return runFor(args, rooted, true, stdout, stderr)
+}
+
+func runFor(args []string, remote, outside bool, stdout, stderr io.Writer) int {
 	out, errOut := &filter{w: stdout}, &filter{w: stderr}
-	err := run(args, remote, out, errOut)
+	err := run(args, remote, outside, out, errOut)
 	out.flush()
 	errOut.flush()
 	if err == nil {
@@ -171,15 +183,19 @@ func Run(args []string, remote bool, stdout, stderr io.Writer) int {
 	return sys.ExitCode(err)
 }
 
-func run(args []string, remote bool, out, errOut io.Writer) error {
+func run(args []string, remote, outside bool, out, errOut io.Writer) error {
 	h, err := Open(remote, out, errOut)
 	if err != nil {
 		return err
 	}
+	h.outside = outside
 	if len(args) > 0 {
 		if m := problem.FindStringSubmatch(args[0]); m != nil {
 			h.problems, args = strings.Split(m[1], "."), args[1:]
 		}
+	}
+	if outside && len(h.problems) == 0 {
+		h.problems = []string{"00000000"} // no failing check was named
 	}
 	if len(args) > 3 {
 		return refuse("too many arguments")

@@ -2,7 +2,8 @@ package host
 
 // What every action that changes something goes through. The host keeps these rules itself, so they hold for
 // any number of controllers. A controller puts "@<id>.<id>" in front of what the agent runs, one id per failing
-// check. Without that it is a person, and only the lock and the log apply.
+// check. Without that it is a person, and only the lock and the log apply, but only on the machine itself: what
+// comes in over SSH or a socket is never believed to be a person.
 
 import (
 	"errors"
@@ -49,6 +50,9 @@ func (h *Host) guard(do func() error) (err error) {
 }
 
 func (h *Host) mayChange() error {
+	if h.args[0] == "approve" {
+		return refuse("only a person who is logged in on this machine can approve")
+	}
 	switch h.Mode {
 	case "act":
 	case "watch":
@@ -119,13 +123,14 @@ func (h *Host) ask() error {
 			return err
 		}
 	}
+	if h.outside {
+		return refuse(`this needs approval. Report needs_human and say: log in on that machine and run "fixus-host approve %s".`, number)
+	}
 	return refuse(`this needs approval. Report needs_human and say: approve with "fixus <host> approve %s".`, number)
 }
 
+// approve only gets here for a person: see mayChange.
 func approve(h *Host, args []string) error {
-	if h.inRun() {
-		return refuse("only a person can approve")
-	}
 	var command string
 	if len(args) > 0 {
 		command = h.pending()[args[0]]

@@ -134,7 +134,7 @@ home = "local"
 	}
 	exec.Command("systemctl", "--user", "daemon-reload").Run()
 	fmt.Printf("\nWrote %s. On this machine fixus may restart:\n", file)
-	host.Run([]string{"units"}, false, os.Stdout, os.Stderr)
+	host.Run([]string{"units"}, os.Stdout, os.Stderr)
 	fmt.Printf(`
 It starts in watch mode: fixus only tells you what it would do. Change mode in %[1]s/host.toml
 when you trust it. What you would do yourself goes in %[1]s/runbook.md.

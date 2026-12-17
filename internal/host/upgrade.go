@@ -517,7 +517,7 @@ func WriteConfig(dir, owner string) error {
 	return sys.Write(filepath.Join(dir, "host.toml"), text, 0o644)
 }
 
-// Main is fixus-host, the forced command of the SSH key.
+// Main is fixus-host: the forced command of the SSH key, or a person who is logged in here.
 func Main(args []string) int {
 	command, remote := os.LookupEnv("SSH_ORIGINAL_COMMAND")
 	if remote {
@@ -526,5 +526,8 @@ func Main(args []string) int {
 	if remote || os.Geteuid() == 0 {
 		safePath()
 	}
-	return Run(args, remote, os.Stdout, os.Stderr)
+	if remote {
+		return Answer(args, true, os.Stdout, os.Stderr)
+	}
+	return Run(args, os.Stdout, os.Stderr)
 }
