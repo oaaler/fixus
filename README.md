@@ -28,6 +28,8 @@ flowchart LR
   itself any.
 - **Secrets stay encrypted.** Tokens are read from a sops + age file and never reach Claude.
 
+![Grafana dashboard with example data](docs/dashboard.png)
+
 ## Quick start
 
 You need Linux with systemd, bash, `jq`, `curl`, [Claude Code](https://code.claude.com/docs) and a
@@ -54,6 +56,7 @@ Claude uses your own login, or a token from the [secrets file](docs/secrets.md).
 | `fixctl <host> help` | what can be done on a host |
 | `fixctl <host> logs <unit>` | any action, by hand |
 | `fixctl monitor --all` | every check |
+| `fixctl history` | the last runs and what happened |
 | `fixctl needs` | what Claude was missing, most wanted first |
 | `fixctl doctor` | check the setup |
 
@@ -82,6 +85,7 @@ More in [docs/extending.md](docs/extending.md).
 
 - [Add a remote host](docs/remote-host.md)
 - [Secrets with sops and age](docs/secrets.md)
+- [Grafana dashboard and metrics](docs/metrics.md)
 - [Write your own actions, monitors and notifiers](docs/extending.md)
 - [What protects you, and what doesn't](docs/security.md)
 

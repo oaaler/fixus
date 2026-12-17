@@ -3,7 +3,12 @@
 here=$(dirname "$(readlink -f "$0")"); FAKE=$(dirname "$here"); export FAKE CALLS=$FAKE/calls
 echo claude >> "$CALLS"; env > "$FAKE/claude-env"; echo "$2" > "$FAKE/prompt"
 [[ -e $FAKE/silent ]] && exit 1
-while read -r -a c; do "$here/fixctl" "${c[@]}" >&2; done < "$FAKE/commands"
+n=0
+while read -r -a c; do
+    n=$((n + 1)); out=$("$here/fixctl" "${c[@]}" 2>&1)
+    jq -nc --arg c "fixctl ${c[*]}" --arg id "t$n" '{type: "assistant", message: {content: [{type: "tool_use", id: $id, name: "Bash", input: {command: $c}}]}}'
+    jq -nc --arg o "$out" --arg id "t$n" '{type: "user", message: {content: [{type: "tool_result", tool_use_id: $id, content: $o}]}}'
+done < "$FAKE/commands"
 jq -nc --arg r "cause
 NEEDS: app-settings | read the app settings | shows the wrong host
-RESULT: $(cat "$FAKE/verdict") - a test" '{ type: "result", result: $r }'
+RESULT: $(cat "$FAKE/verdict") - a \"quoted\" test" '{type: "result", result: $r, duration_ms: 2000, num_turns: 3, total_cost_usd: 0.1}'

@@ -4,6 +4,7 @@
 #   fixctl monitor [--all]          what the monitoring says is failing
 #   fixctl hosts                    the hosts in your config
 #   fixctl needs                    what Claude was missing to solve things, most wanted first
+#   fixctl history [n]              the last runs: when, result, checks, what happened
 #   fixctl doctor                   check the setup
 set -euo pipefail
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
@@ -41,6 +42,12 @@ needs() {
         "$state/needs.tsv" | sort -rn | tr '\r' '\n'
 }
 
+history() {
+    [[ $1 =~ ^[0-9]+$ ]] || die "usage: fixctl history [n]"
+    [[ -s $state/history.jsonl ]] || { echo "no runs yet"; return; }
+    tail -n "$1" "$state/history.jsonl" | jq -r '"\(.t | strflocaltime("%Y-%m-%d %H:%M"))  \(.result)  \(.checks | join(", "))\n    \(.summary)"'
+}
+
 doctor() {
     local bad=0 host rc=0
     check() { if ("${@:2}") >/dev/null 2>&1; then echo "ok    $1"; else echo "FAIL  $1"; bad=1; fi; }
@@ -55,13 +62,14 @@ doctor() {
 }
 
 case ${1:-help} in
-    help|-h|--help) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    help|-h|--help) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
 load_config
 case $1 in
     monitor) shift; run_monitor "$@" ;;
     hosts) for h in "${!HOSTS[@]}"; do printf '%s\t%s\n' "$h" "${HOSTS[$h]}"; done | sort ;;
     needs) needs ;;
+    history) history "${2:-20}" ;;
     doctor) doctor ;;
     *)
         host=$1; shift

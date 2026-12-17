@@ -108,6 +108,15 @@ age 4000 attempts; loop; ok "then quiet for a day" "$(runs)" 3
 age 90000 attempts; echo fixed > "$T/verdict"; age 90000 restarts; loop; ok "next day" "$(runs)" 4
 ok "fixed clears the restart limit" "$(wc -l < "$S/restarts")" 0
 has "wishes are counted" "$("$T/bin/fixctl" needs)" "4x app-settings"
+age 4000 attempts; echo needs_human > "$T/verdict"; age 90000 attempts; loop > /dev/null
+p=$(< "$S/metrics.prom")
+has "metrics: runs" "$p" 'fixctl_runs_total{result="needs_human"} 2'
+has "metrics: waiting, with the step" "$p" 'fixctl_check_waiting{check="Apps / App",step="a \"quoted\" test"'
+has "metrics: the loop ran" "$p" "fixctl_loop_last_run_timestamp_seconds 1"
+has "metrics: host" "$p" 'fixctl_host_up{host="home"} 1'
+has "metrics: wishes" "$p" 'fixctl_access_wanted{slug="app-settings",what="read the app settings",why="shows the wrong host"} 5'
+has "metrics: refused action" "$p" 'fixctl_actions_total{host="home",action="restart",outcome="refused"} 2'
+has "history" "$("$T/bin/fixctl" history 1)" "needs_human  Apps / App"
 echo fixed > "$T/verdict"; : > "$T/silent"; age 90000 attempts; loop >/dev/null; has "no result is reported" "$(< "$T/notified")" "fixloop: failed"
 has "unknown host" "$("$T/bin/fixctl" mars restart app 2>&1)" "unknown host"
 has "doctor lists every problem" "$(sed -i 's/^NOTIFIER=.*/NOTIFIER=nope/' "$C/fixctl.conf"; "$T/bin/fixctl" doctor 2>&1)" "host home answers"

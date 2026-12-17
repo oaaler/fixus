@@ -9,6 +9,8 @@ root=$(dirname "$(dirname "$(readlink -f "$0")")")
 source "$root/lib/common.sh"
 # shellcheck source=lib/ledger.sh
 source "$root/lib/ledger.sh"
+# shellcheck source=lib/metrics.sh
+source "$root/lib/metrics.sh"
 
 dry=false fake=
 while (( $# )); do
@@ -30,15 +32,20 @@ notify() { "$(plugin notifiers "$NOTIFIER")" "$1" "$2" || echo "notification fai
 names() { printf '%s\n' "${todo[@]%%: *}"; }
 in_file() { grep -qxF -- "$1" "$state/$2"; }
 
+up=1 n_failing=0
+finish() { rm -f "$state/current-checks"; $dry || write_metrics "$up" "$n_failing" 0 || echo "writing metrics failed" >&2; }
+trap finish EXIT
+
 # 1. What is failing?
 if [[ -n $fake ]]; then failing=$fake rc=1; else failing=$(run_monitor); rc=$?; fi
 case $rc in
     0) $dry || { : > "$state/prev"; : > "$state/needs-you"; }; heartbeat true; exit 0 ;;
     1) ;;
-    *) echo "monitor unreachable" >&2; exit 0 ;;   # nothing to act on; let the monitor's own watcher alert
+    *) up=0; echo "monitor unreachable" >&2; exit 0 ;;   # nothing to act on; let the monitor's own watcher alert
 esac
 
 # 2. Which of those are worth a run? Failing twice in a row, and not tried recently.
+[[ -z $fake ]] && n_failing=$(grep -c . <<< "$failing")
 now=$(date +%s) current=() todo=()
 while IFS= read -r line; do
     [[ -z $line || ( -n $SKIP_CHECKS && $line =~ $SKIP_CHECKS ) ]] && continue
@@ -75,7 +82,7 @@ tail -n 500 "$state/attempts" > "$state/attempts.new" && mv "$state/attempts.new
 load_secrets "$SECRETS" || exit 1
 for d in "${HOSTS[@]}"; do [[ $d == local ]] || { need_ssh_key || exit 1; break; }; done
 names > "$state/current-checks"
-trap 'rm -f "$state/current-checks"' EXIT
+write_metrics "$up" "$n_failing" 1 || true
 
 allowed=('Bash(fixctl:*)') tools=Bash
 for d in "${WEB_DOMAINS[@]}"; do allowed+=("WebFetch(domain:$d)"); tools=Bash,WebFetch; done
@@ -92,11 +99,16 @@ env -i "${keep[@]}" timeout "$TIME_LIMIT" claude -p "$prompt" \
 rc=$?
 find "$state/runs" -type f -mtime +30 -delete
 
+record() {  # <result> <summary>
+    [[ -n $fake ]] || names | run_record "$log" "$run" "$now" "$1" "$2" >> "$state/history.jsonl"
+}
+
 # 4. Read the report, remember the outcome, tell the user.
 report=$(jq -rs 'map(select(.type == "result")) | last | .result // empty' "$log" 2>/dev/null)
 result=$(grep -oE 'RESULT: (fixed|not_fixed|needs_human).*' <<< "$report" | tail -n 1)
 checks=$(names | paste -sd, | sed 's/,/, /g')
 if [[ -z $result ]]; then
+    record failed "claude exit $rc, no result"
     notify "fixloop: failed" "$checks"$'\n'"claude exit $rc, no result. $(tail -c 300 "$state/runs/$run.err")"
     heartbeat false "claude exit $rc, no RESULT line ($run)"; exit 1
 fi
@@ -113,6 +125,7 @@ if [[ -z $fake ]]; then
       [[ $word == needs_human ]] && cat "$state/current-checks"; } > "$state/needs-you.new"
     mv "$state/needs-you.new" "$state/needs-you"
 fi
+record "$word" "${result#* - }"
 declare -A title=([fixed]="fixed" [needs_human]="needs you" [not_fixed]="couldn't fix")
 notify "fixloop: ${title[$word]}" "$checks"$'\n'"${result#* - }$wish"$'\n'"(runs/$run.jsonl)"
 heartbeat true

@@ -11,6 +11,8 @@ KNOWN_HOSTS=$HOME/.ssh/known_hosts
 MONITOR=gatus                          # a name in monitors/, or a path
 NOTIFIER=stdout                        # a name in notifiers/, or a path
 HEARTBEAT=                             # optional command, run with "true" or "false <reason>"
+METRICS_FILE=$state/metrics.prom       # Prometheus text format
+METRICS_OTLP=                          # optional: an OpenTelemetry collector, http://127.0.0.1:4318
 RUNBOOK=$config_dir/runbook.md
 NOTES=$config_dir/notes.md             # optional: extra rules for the prompt
 MODEL=sonnet MAX_TURNS=80 TIME_LIMIT=75m
