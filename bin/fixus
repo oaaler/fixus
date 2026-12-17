@@ -19,7 +19,7 @@ run_on() {  # <host> <action> [args]
     local host=$1 dest key port=22; shift
     dest=${HOSTS[$host]}
     # Inside a run, the host is told which problems this is about, so it can apply its limits.
-    if [[ -n ${FIXUS_INSIDE_RUN:-} ]]; then set -- "@$(problem_ids)" "$@"; fi
+    if [[ -n ${FIXUS_INSIDE_RUN:-} ]]; then set -- "@$(problem_ids "$FIXUS_INSIDE_RUN" || die "refused: this run has ended")" "$@"; fi
     if [[ $dest == local ]]; then "$root/host/fixus-host" "$@"; return; fi
     [[ $dest == *:* ]] && { port=${dest##*:}; dest=${dest%:*}; }
     ssh_key_for "$host" || return 2
@@ -85,6 +85,6 @@ case $1 in
     *)
         host=$1; shift
         [[ -n ${HOSTS[$host]+x} ]] || die "unknown host or command '$host' (hosts: ${!HOSTS[*]})"
-        [[ -z ${FIXUS_INSIDE_RUN:-} || ${1:-} != run-fixed ]] || die "refused: not for Claude"
+        [[ -z ${FIXUS_INSIDE_RUN:-} || ! ${1:-} =~ ^(run-fixed|beat)$ ]] || die "refused: not for Claude"
         run_on "$host" "${@:-help}" ;;
 esac

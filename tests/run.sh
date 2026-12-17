@@ -187,7 +187,7 @@ echo fixed > "$T/verdict"; : > "$T/silent"; age 90000 attempts; loop >/dev/null;
 has "Claude can't reset its limits" "$(FIXUS_INSIDE_RUN=1 "$T/bin/fixus" home run-fixed 2>&1)" "refused"
 has "Claude can't pause" "$(FIXUS_INSIDE_RUN=1 "$T/bin/fixus" pause 2>&1)" "refused"
 has "Claude can't start the loop" "$(FIXUS_INSIDE_RUN=1 "$T/bin/fixus" run --dry-run 2>&1)" "refused"
-has "and is marked as inside one" "$(< "$T/claude-env")" "FIXUS_INSIDE_RUN=1"
+has "and is marked as inside one" "$(< "$T/claude-env")" "FIXUS_INSIDE_RUN=$T/run/fixus/runs/"
 has "unknown host" "$("$T/bin/fixus" mars restart app 2>&1)" "unknown host"
 has "doctor lists every problem" "$(sed -i 's/^NOTIFIER=.*/NOTIFIER=nope/' "$C/fixus.conf"; "$T/bin/fixus" doctor 2>&1)" "host home answers"
 
@@ -209,6 +209,29 @@ has "told so" "$(< "$T/prompt")" "already tried, didn't help: fixus home start a
 echo 'MAX_RUNS_PER_HOUR=2' >> "$C/fixus.conf"; age 4000 attempts; n=$(runs); loop > /dev/null
 ok "run limit" "$(runs)" "$n"; has "says so" "$(< "$T/notified")" "2 runs in the last hour"
 sed -i '/^KNOWN_FIXES/d; /^MAX_RUNS/d' "$C/fixus.conf"
+
+echo "== runs at the same time, standby"
+rm -rf "$S" "$T/run/fixus"; : > "$CALLS"; echo not_fixed > "$T/verdict"; R=$T/run/fixus/runs
+printf 'Apps / One: down\n' > "$T/failing"; loop > /dev/null
+mkdir -p "$R/busy"; echo 'Apps / One' > "$R/busy/checks"; exec 5> "$R/busy/lock"; flock 5
+loop > /dev/null; ok "a check that is being worked on isn't given out again" "$(runs)" 0
+printf 'Apps / One: down\nApps / Two: down\n' > "$T/failing"; loop > /dev/null; loop > /dev/null
+ok "another one doesn't wait for it" "$(runs)" 1
+has "and Claude knows about the other run" "$(grep -A1 'Other fixus runs' "$T/prompt")" "- Apps / One"
+has "metrics: busy" "$(< "$S/metrics.prom")" "fixus_loop_running 1"
+mkdir -p "$R/busy2"; exec 6> "$R/busy2/lock"; flock 6; rm "$S/attempts"
+has "not more than MAX_PARALLEL" "$(loop)" "2 runs busy"; exec 6>&-
+exec 5>&-; loop > /dev/null; has "a worker that died is cleaned up" "$(ls "$R")" ""; ok "and its check goes to Claude" "$(tail -n 1 <<< "$(cut -f2 "$S/attempts")")" "Apps / Two"
+has "its check" "$(< "$S/attempts")" "Apps / One"
+mkdir "$R/never"; echo 'Apps / One' > "$R/never/checks"; touch -d '10 minutes ago' "$R/never"; loop > /dev/null
+ok "a worker that never started too" "$(ls "$R")" ""
+has "a finished run can't act" "$(FIXUS_INSIDE_RUN=$R/gone "$T/bin/fixus" home restart app 2>&1)" "this run has ended"
+echo 'STANDBY_FOR=main' >> "$C/fixus.conf"; rm "$S/attempts"; n=$(runs)
+"$T/bin/fixus" home beat main; has "standby waits" "$(loop)" "main is on duty"; ok "without Claude" "$(runs)" "$n"
+touch -d '1 hour ago' "$S/host/controllers/main"; loop > /dev/null; ok "and takes over" "$(runs)" $((n + 1))
+sed -i '/^STANDBY_FOR/d' "$C/fixus.conf"; echo 'BEAT_TO=(home) CONTROLLER=main' >> "$C/fixus.conf"; loop > /dev/null
+has "the main one tells it is alive" "$(act controllers)" "main 0"; sed -i '/^BEAT_TO/d' "$C/fixus.conf"
+touch "$T/upgrading"; has "no changes during an upgrade" "$(act @abababab restart app)" "fixus-upgrade-wiki is running"; rm "$T/upgrading"
 
 echo "== upgrade"
 if unshare -r true 2>/dev/null; then   # looks like root, but isn't

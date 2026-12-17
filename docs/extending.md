@@ -17,6 +17,7 @@ action_cache_clear() {
 - `cache-clear` calls `action_cache_clear`. The comment is what Claude sees in `help`.
 - `#+:` changes something, `#:` only reads. Actions that change something go through the host's
   [mode and limits](limits.md). One without a comment counts as a change.
+- For a container, use `engine exec "$(container_of "$unit")" ...`; it works with Docker and Podman.
 - There are at most two arguments, limited to letters, digits and `_ . @ -`. Check them against a list anyway.
 - Make it narrow: one app, one effect. Claude will use whatever you add.
 
@@ -50,6 +51,9 @@ QUADLETS=/home/me/containers/quadlets     # where the .container files are
 DEPLOY='/home/me/containers/deploy.sh'    # installs them and restarts what changed
 ```
 
+With Docker Compose, set `COMPOSE=/home/me/stack/compose.yml` in the recipe instead; only `REPO` is needed
+then. Set `SERVICE_USER` to the owner of the clone.
+
 For anything else, define `upgrade()` yourself, as in [apt.sh](../examples/upgrades.d/apt.sh), and end with
 `status "ok"` or `die "reason"`.
 
@@ -57,7 +61,8 @@ For anything else, define `upgrade()` yourself, as in [apt.sh](../examples/upgra
 
 Any program that prints one `name: detail` line per failing check and exits with 0 (all fine), 1 (something
 fails) or 2 (unreachable). Set `MONITOR=/path/to/it`. Keep the part before the first `: ` stable, since
-that's how a check is remembered.
+that's how a check is remembered. Included: `gatus`, `uptime-kuma` and `alertmanager`. A monitor gets what is in
+the secrets file as environment variables.
 
 ## Notifiers
 

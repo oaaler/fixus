@@ -5,5 +5,6 @@
 VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 IMAGE=ghcr.io/example/myapp
 UNITS=(myapp)
+# COMPOSE=/home/me/stack/compose.yml        # with Docker Compose; then QUADLETS and DEPLOY aren't needed
 DB=(myapp-postgres myapp myapp)            # container, user, database
 READY_URL=http://127.0.0.1:8080/health

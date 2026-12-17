@@ -1,3 +1,3 @@
 #!/bin/bash
 echo "systemctl $*" >> "$CALLS"
-case "$*" in *is-active*) echo active ;; *"show -p FragmentPath"*) echo ;; *"cat nope"*|*"cat box-"*) exit 1 ;; esac
+case "$*" in *is-active*) echo active ;; *"list-units fixus-upgrade"*) [[ -e $FAKE/upgrading ]] && echo "fixus-upgrade-wiki.service loaded active running" ;; *"show -p FragmentPath"*) echo ;; *"cat nope"*|*"cat box-"*) exit 1 ;; esac

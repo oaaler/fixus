@@ -1,5 +1,7 @@
 # Secrets
 
+`fixus init` and `fixus host add` fill this file for you. By hand, or to change it later:
+
 `~/.config/fixus/secrets.env` is encrypted with [sops](https://github.com/getsops/sops) and
 [age](https://github.com/FiloSottile/age). It is decrypted in memory for each run. An unencrypted file is
 refused, unless you set `ALLOW_PLAIN_SECRETS=yes` in `fixus.conf`.
@@ -21,7 +23,8 @@ for another secrets file. YAML and JSON files with flat keys work too.
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude, from `claude setup-token`. Or use `ANTHROPIC_API_KEY`. Leave both empty to use your normal login. |
 | `PUSHOVER_APP_TOKEN`, `PUSHOVER_USER_KEY` | the Pushover notifier |
 | `NTFY_URL`, `NTFY_TOKEN` | the ntfy notifier |
-| `FIXUS_SSH_KEY_B64` | the SSH key for remote hosts: `base64 -w0 < key` |
+| `KUMA_API_KEY` | the Uptime Kuma monitor |
+| `FIXUS_SSH_KEY_<HOST>_B64` | the SSH key of a remote host: `base64 -w0 < key`. `FIXUS_SSH_KEY_B64` is one for all. |
 
 Variables that are already set win, so systemd credentials or another secret manager work too. Claude itself
 only gets its own login token.

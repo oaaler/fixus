@@ -29,6 +29,7 @@ echo "== setup"
 printf 'gatus\nhttp://127.0.0.1:1\nstdout\n\n' | fixus init
 has "Docker was found" "$(cat ~/.config/fixus/host.conf)" "ENGINE=docker"
 has "units" "$(fixus home units)" "web "
+has "databases are marked" "$(fixus home units)" "demo-db-1, logs only"
 mkdir -p ~/.ssh; chmod 700 ~/.ssh; ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519; printf '%s' "$(< ~/.ssh/id_ed25519.pub)" >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys
 sudo systemctl start ssh; ssh-keyscan 127.0.0.1 2>/dev/null >> ~/.ssh/known_hosts
 has "host add" "$(fixus host add vps "$(id -un)@127.0.0.1" < /dev/null 2>&1)" "vps works"
@@ -39,7 +40,7 @@ rm -f "$XDG_RUNTIME_DIR"/fixus/*.key; has "and is read back" "$(fixus vps help)"
 conf() { echo "$1" | sudo tee -a /etc/fixus/host.conf > /dev/null; }
 
 echo "== a broken service"
-asrun() { mkdir -p ~/.local/state/fixus; echo "Demo / Web" > ~/.local/state/fixus/current-checks; FIXUS_INSIDE_RUN=1 fixus "$@" 2>&1; }
+asrun() { mkdir -p "$W.run"; echo "Demo / Web" > "$W.run/checks"; FIXUS_INSIDE_RUN=$W.run fixus "$@" 2>&1; }
 docker stop demo-web-1 > /dev/null
 has "status says why" "$(asrun vps status web)" "exited"
 has "watch mode" "$(asrun vps start web)" "watch mode"
@@ -57,6 +58,24 @@ has "audit" "$(fixus vps audit)" "restart web  (done)"
 echo "== a systemd service"
 printf '[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/true\n' | sudo tee /etc/systemd/system/fixus-demo.service > /dev/null; sudo systemctl daemon-reload
 conf 'SYSTEM_UNITS=(fixus-demo)'; asrun vps start fixus-demo > /dev/null; until_has "started" active fixus vps status fixus-demo
+
+echo "== the timer"
+mkdir -p ~/fake; echo 'Demo / One: down' > ~/fake/failing
+printf '#!/bin/bash\n[[ -s ~/fake/failing ]] || exit 0\ncat ~/fake/failing; exit 1\n' > ~/fake/monitor
+printf '#!/bin/bash\necho "$1 $2" >> ~/fake/notified\n' > ~/fake/notifier
+# One is slow, as with an upgrade; Two is not
+printf '#!/bin/bash\n[[ $2 != *"- Demo / One: down"*"Everything"* ]] || sleep 45\nfixus home status web > /dev/null && echo "{\\"type\\": \\"result\\", \\"result\\": \\"RESULT: fixed - done\\"}"\n' > ~/fake/claude
+chmod +x ~/fake/*; sudo ln -sf ~/fake/claude /usr/local/bin/claude; rm -f ~/.local/bin/claude
+printf 'MONITOR=~/fake/monitor\nNOTIFIER=~/fake/notifier\n' >> ~/.config/fixus/fixus.conf
+systemctl --user daemon-reload
+go() { systemctl --user start fixus.service; has "a round ends at once" "$(systemctl --user show -p Result,SubState fixus.service | paste -sd' ')" "success"; }
+start=$(date +%s); go; go
+has "its worker has a unit" "$(systemctl --user list-units 'fixus-run-*' --no-legend)" "running"
+printf 'Demo / One: down\nDemo / Two: down\n' > ~/fake/failing; go; go
+until_has "the second failure is done first" "Demo / Two" cat ~/fake/notified
+(( $(date +%s) - start < 45 )); has "while the first is busy" "$(grep -c 'Demo / One' ~/fake/notified)" 0
+until_has "and the first ends too" "Demo / One" cat ~/fake/notified
+has "both in the history" "$(fixus history | grep -c fixed)" 2
 
 echo "== upgrades"
 conf 'ACTIONS=(system upgrade)'; conf "REPO=$W"

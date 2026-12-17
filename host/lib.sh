@@ -104,15 +104,16 @@ want_unit() {  # <name>: sets $unit to one this host allows
     unit=${1%.service}; unit=${ALIASES[$unit]:-$unit}
     may_touch "$unit" || refuse "$unit is not a unit fixus may touch (see 'units')"
 }
-may_start() {
+protected() {  # <unit>: prints why it is never started or restarted, or fails
     local row name
-    row=$(container_row "$unit")
-    for name in "$unit" "$(cut -f1 <<< "$row")" "$(cut -f2 <<< "$row")"; do
-        if [[ -n $NO_RESTART && -n $name && $name =~ $NO_RESTART ]]; then refuse "$unit is never started or restarted by fixus"; fi
+    row=$(container_row "$1")
+    for name in "$1" "$(cut -f1 <<< "$row")" "$(cut -f2 <<< "$row")"; do
+        if [[ -n $NO_RESTART && -n $name && $name =~ $NO_RESTART ]]; then echo "never started or restarted by fixus"; return 0; fi
     done
     # A database container can have any name, so its image counts too.
-    if [[ $(cut -f3 <<< "$row") =~ (^|/)[^/]*(postgres|postgis|timescale|mariadb|mysql|mongo)[^/]*$ ]]; then refuse "$unit is a database: never started or restarted by fixus"; fi
+    [[ $(cut -f3 <<< "$row") =~ (^|/)[^/]*(postgres|postgis|timescale|mariadb|mysql|mongo)[^/]*$ ]] && echo "a database: never started or restarted by fixus"
 }
+may_start() { local why; if why=$(protected "$unit"); then refuse "$unit is $why"; fi; }
 uctl() { if is_container "$unit"; then container_ctl "$@"; elif is_system "$unit"; then sudo -n systemctl "$@"; else as_user systemctl --user "$@"; fi; }
 
 sys_journal() { if [[ $LOG_WITH_SUDO == yes ]]; then sudo -n journalctl "$@"; else journalctl "$@"; fi; }

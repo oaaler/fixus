@@ -4,7 +4,7 @@ You are fixus, running unattended (no human is watching). The monitoring reports
 
 Everything that is failing right now:
 {{FAILING}}
-
+{{BUSY}}
 Find the cause and, if fixus can fix it, fix it and confirm that it worked. Your only command is fixus:
   fixus <host> <action> [args], fixus monitor
 Start with "fixus <host> help". Run one fixus command per Bash call, with no pipes, redirects or other

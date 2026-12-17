@@ -1,4 +1,4 @@
-#: units | units that may be restarted, and their state
+#: units | units that may be restarted, and their state (databases: logs only)
 #: status <unit> | systemctl status
 #: logs <unit> [lines] | journal of any service, or "kernel"; default 80, max 300
 #: logs-grep <unit> <word> | last 80 lines with the word, from the last 5000
@@ -13,6 +13,7 @@
 #+: start <unit> | start a stopped unit; does nothing when it runs
 #+: restart <unit> | last resort; refused while the app is in use
 #+: approve <number> | run something that waits for approval (a person, not Claude)
+#: controllers | controllers this host has heard from, and how many seconds ago
 #: pending | what waits for approval
 #: audit [lines] | every change that was made or refused here
 #: evidence <unit> | status and logs saved just before the last restart
@@ -23,10 +24,10 @@ action_units() {
     local u a s
     for u in "${SYSTEM_UNITS[@]}"; do printf '%-28s %s (system)\n' "$u" "$(systemctl is-active "$u" || true)"; done
     as_user systemctl --user list-units --all --type=service --no-legend --plain | awk '{ print $1, $3, $4 }' |
-        while read -r u a s; do u=${u%.service}; if may_touch "$u"; then printf '%-28s %s/%s\n' "$u" "$a" "$s"; fi; done
+        while read -r u a s; do u=${u%.service}; if may_touch "$u"; then printf '%-28s %s/%s%s\n' "$u" "$a" "$s" "$(protected "$u" > /dev/null && echo ", logs only")"; fi; done
     [[ $ENGINE == docker ]] || return 0
     engine ps -a --format '{{.Names}}\t{{.Label "com.docker.compose.service"}}\t{{.Status}}' |
-        while IFS=$'\t' read -r u s a; do if may_touch "$u"; then printf '%-28s %s (container%s)\n' "${s:-$u}" "$a" "${s:+ $u}"; fi; done
+        while IFS=$'\t' read -r u s a; do if may_touch "$u"; then printf '%-28s %s (container%s)\n' "${s:-$u}" "$a" "${s:+ $u}$(protected "$u" > /dev/null && echo ", logs only")"; fi; done
 }
 action_status() { want_unit "${1:-}"; { uctl status --no-pager -n 20 "$unit.service" || true; } | redact; }
 action_logs() { [[ -n ${1:-} ]] || refuse "which unit?"; show_logs "$1" "$(lines "${2:-}")" | redact; }

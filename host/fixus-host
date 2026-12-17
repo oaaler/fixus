@@ -33,5 +33,5 @@ find_action() {  # sets fn
 }
 find_action "$action"
 mkdir -p "$host_state"
-if [[ $action != run-fixed ]] && changes_something "$action"; then guard; fi
+if [[ ! $action =~ ^(run-fixed|beat)$ ]] && changes_something "$action"; then guard; fi
 "$fn" "${args[@]:1}" 8>&-

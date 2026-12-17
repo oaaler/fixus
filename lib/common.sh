@@ -21,6 +21,11 @@ RETRY_AFTER=3600                       # seconds before the same check is tried 
 SLOW_RETRY_AFTER=86400                 # the same, after "needs_human" and for SLOW_CHECKS
 SLOW_CHECKS='^Updates / '              # regex on the check name
 SKIP_CHECKS=                           # regex on the whole line: never given to Claude
+MAX_PARALLEL=2                         # Claude runs at the same time
+CONTROLLER=$(hostname -s)              # this controller's name, for a standby
+BEAT_TO=()                             # hosts to tell every round that this controller is alive
+STANDBY_FOR=                           # be the standby of that controller: work only when it is silent
+STANDBY_AFTER=1200                     # for this many seconds
 MAX_RUNS_PER_HOUR=6                    # Claude runs; after that only your monitoring alerts you
 declare -A KNOWN_FIXES=()              # check -> "<host> <action> <unit>", tried once before asking Claude
 
@@ -38,9 +43,10 @@ paused() {
     until=$(< "$state/paused"); (( until == 0 || until > $(date +%s) )) && return 0
     rm -f "$state/paused"; return 1
 }
-problem_ids() {  # of the checks in current-checks: 8 hex digits each, joined by dots
+problem_ids() {  # <run folder>: 8 hex digits for each check, joined by dots
     local c out=
-    while IFS= read -r c; do out+=.$(sha256sum <<< "$c" | cut -c1-8); done < "$state/current-checks"
+    [[ -s $1/checks ]] || return 1
+    while IFS= read -r c; do out+=.$(sha256sum <<< "$c" | cut -c1-8); done < "$1/checks"
     echo "${out#.}"
 }
 key_name() { local n=${1^^}; echo "FIXUS_SSH_KEY_${n//-/_}_B64"; }
@@ -52,7 +58,7 @@ ssh_key_for() {  # <host>: sets key to a file; a key in the secrets is written t
     load_secrets "$SECRETS" || return 1
     [[ -n ${!name:-} ]] || name=FIXUS_SSH_KEY_B64   # one key for every host
     [[ -n ${!name:-} ]] || { echo "no SSH key for $1 in $SECRETS (fixus host add makes one)" >&2; return 1; }
-    (umask 077; mkdir -p "$runtime"; base64 -d <<< "${!name}" > "$key")
+    (umask 077; mkdir -p "$runtime"; base64 -d <<< "${!name}" > "$key.$BASHPID" && mv "$key.$BASHPID" "$key")
 }
 plugin() {  # <folder> <name or path> -> path of an executable
     local p=$2; [[ $p == */* ]] || p=$root/$1/$2.sh

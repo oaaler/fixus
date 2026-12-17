@@ -11,7 +11,7 @@ happened.
 
 ```mermaid
 flowchart LR
-    M[Monitoring<br/>Gatus] -->|failing twice| L[fixus run<br/>timer]
+    M[Gatus, Uptime Kuma<br/>or Alertmanager] -->|failing twice| L[fixus run<br/>timer]
     L --> C[Claude<br/>headless]
     C -->|only command| F[fixus]
     F --> H1[this machine]
@@ -36,26 +36,32 @@ flowchart LR
 ## Quick start
 
 You need Linux with systemd, bash, `jq`, `curl`, [Claude Code](https://code.claude.com/docs) and a
-[Gatus](https://github.com/TwiN/gatus). `sops` and `age` are needed for the secrets file. Podman quadlets
-are picked up automatically; other systemd services work when you list them.
+[Gatus](https://github.com/TwiN/gatus), Uptime Kuma or Alertmanager. `sops` and `age` keep your tokens
+encrypted. Docker Compose containers and Podman quadlets are found by themselves; list other systemd services.
 
 ```sh
 git clone https://github.com/oaaler/fixus && cd fixus
 ./install.sh
-$EDITOR ~/.config/fixus/fixus.conf    # your hosts and your Gatus URL
-$EDITOR ~/.config/fixus/host.conf      # what may be restarted here
-$EDITOR ~/.config/fixus/runbook.md     # what you would do yourself, one line per check
+fixus init                                                   # asks a few questions
 fixus doctor
 fixus run --dry-run --fake "Media / Jellyfin: status 502"    # shows the prompt, changes nothing
 systemctl --user enable --now fixus.timer
 ```
 
-Claude uses your own login, or a token from the [secrets file](docs/secrets.md).
+It starts in **watch mode**: Claude looks into failures and tells you what it would do. When you trust it, set
+`MODE=act` (or `ask`) in `~/.config/fixus/host.conf`.
+
+Another machine takes one command:
+
+```sh
+fixus host add vps me@vps.example.com
+```
 
 ## Commands
 
 | Command | |
 |---|---|
+| `fixus init`, `fixus host add` | setup |
 | `fixus run` | one round, what the timer does |
 | `fixus <host> help` | what can be done on a host |
 | `fixus <host> logs <unit>` | any action, by hand |
@@ -75,7 +81,7 @@ Everything is a small bash file in a folder. Yours go next to your config, so up
 | an action | `actions.d/` | [certs.sh](examples/actions.d/certs.sh) |
 | an "is it in use?" check | `in-use.d/` | [jellyfin.sh](host/in-use/jellyfin.sh) |
 | an upgrade | `upgrades.d/` | [myapp.sh](examples/upgrades.d/myapp.sh), [apt.sh](examples/upgrades.d/apt.sh) |
-| a monitor | anywhere, set `MONITOR` | [gatus.sh](monitors/gatus.sh) |
+| a monitor | anywhere, set `MONITOR` | [gatus.sh](monitors/gatus.sh), [uptime-kuma.sh](monitors/uptime-kuma.sh) |
 | a notifier | anywhere, set `NOTIFIER` | [ntfy.sh](notifiers/ntfy.sh) |
 
 A whole action:
@@ -90,7 +96,7 @@ More in [docs/extending.md](docs/extending.md).
 ## Docs
 
 - [Modes, limits and the off switch](docs/limits.md)
-- [Add a remote host](docs/remote-host.md)
+- [More machines, and a standby](docs/remote-host.md)
 - [Secrets with sops and age](docs/secrets.md)
 - [Grafana dashboard and metrics](docs/metrics.md)
 - [Write your own actions, monitors and notifiers](docs/extending.md)
@@ -98,6 +104,7 @@ More in [docs/extending.md](docs/extending.md).
 
 ## Development
 
-`tests/run.sh` runs everything against fake services in a temporary folder.
+`tests/run.sh` runs everything against fake services in a temporary folder. `tests/real.sh` breaks and upgrades
+real containers over SSH; it runs on GitHub, on a machine that is thrown away.
 
 MIT license. Not affiliated with Anthropic or the Gatus project.

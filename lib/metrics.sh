@@ -17,15 +17,15 @@ run_record() {  # <transcript> <run> <time> <result> <summary>; check names on s
             '{t: $t, run: $run, result: $result, checks: $checks, summary: $summary, seconds: 0, turns: 0, cost: 0, actions: []}'
 }
 
-metrics_json() {  # <monitor up 0/1> <failing> <running 0/1> -> [{name, type, help, labels, value}]
-    jq -sc --argjson now "$(date +%s)" --argjson up "$1" --argjson failing "$2" --argjson running "$3" \
+metrics_json() {  # <last round> <monitor up 0/1> <failing> <busy runs> -> [{name, type, help, labels, value}]
+    jq -sc --argjson now "$1" --argjson up "$2" --argjson failing "$3" --argjson running "$4" \
         --argjson paused "$(paused && echo 1 || echo 0)" --rawfile waiting "$state/needs-you" --rawfile needs "$state/needs.tsv" --rawfile hosts "$state/hosts-up" '
         def m($name; $type; $help; $labels; $value): {name: ("fixus_" + $name), type: $type, help: $help, labels: $labels, value: $value};
         def rows: split("\n") | map(select(. != ""));
         . as $h
         | ({fixed: 0, not_fixed: 1, needs_human: 2, failed: 3}) as $code
         | [ m("loop_last_run_timestamp_seconds"; "gauge"; "When the loop last ran"; {}; $now),
-            m("loop_running"; "gauge"; "1 while Claude is working"; {}; $running),
+            m("loop_running"; "gauge"; "Claude runs that are busy now"; {}; $running),
             m("paused"; "gauge"; "1 while fixus is paused"; {}; $paused),
             m("monitor_up"; "gauge"; "1 when the monitoring answered"; {}; $up),
             m("checks_failing"; "gauge"; "Checks that fail now"; {}; $failing),
@@ -47,15 +47,17 @@ metrics_json() {  # <monitor up 0/1> <failing> <running 0/1> -> [{name, type, he
           ]' "$state/history.jsonl"
 }
 
-write_metrics() {  # same arguments
-    local json h
+write_metrics() {
+    local json h at up failing busy=0
+    IFS=$'\t' read -r at up failing < "$state/round"
+    for h in "$runtime"/runs/*/lock; do if [[ -e $h ]] && ! flock -n "$h" true; then busy=$((busy + 1)); fi; done
     touch "$state"/{history.jsonl,needs-you,needs.tsv,hosts-up}
     if [[ ! -s $state/hosts-up || -n $(find "$state/hosts-up" -mmin +60) ]]; then   # hourly
         for h in "${!HOSTS[@]}"; do
             if "$root/bin/fixus" "$h" help > /dev/null 2>&1 < /dev/null; then printf '%s\t1\n' "$h"; else printf '%s\t0\n' "$h"; fi
         done > "$state/hosts-up.new"; mv "$state/hosts-up.new" "$state/hosts-up"
     fi
-    json=$(metrics_json "$@") || return 1
+    json=$(metrics_json "${at:-0}" "${up:-1}" "${failing:-0}" "$busy") || return 1
     jq -r 'def esc: gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("\n"; "\\n");
         group_by(.name)[] | "# HELP \(.[0].name) \(.[0].help)", "# TYPE \(.[0].name) \(.[0].type)",
         (.[] | .name + (if .labels == {} then "" else "{" + ([.labels | to_entries[] | "\(.key)=\"\(.value | tostring | esc)\""] | join(",")) + "}" end) + " \(.value)")' \

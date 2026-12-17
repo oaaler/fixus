@@ -23,7 +23,12 @@ guard() {
         ask) ask ;;
         *) refuse "host.conf: MODE must be act, ask or watch" ;;
     esac
-    local n; n=$(awk -F'\t' -v min=$(($(date +%s) - 3600)) '$1 >= min && $2 == "run" && $3 == "done"' "$host_state/audit" | wc -l)
+    local n upgrading
+    upgrading=$(systemctl list-units 'fixus-upgrade-*' --state=active,activating --plain --no-legend 2>/dev/null | awk '{ print $1; exit }') || true
+    if [[ -n $upgrading && "${args[0]} ${args[1]:-}" != "upgrade $(sed 's/^fixus-upgrade-//; s/\.service$//' <<< "$upgrading")" ]]; then
+        refuse "${upgrading%.service} is running, which can make other checks fail. Wait until it is done (job), then look again."
+    fi
+    n=$(awk -F'\t' -v min=$(($(date +%s) - 3600)) '$1 >= min && $2 == "run" && $3 == "done"' "$host_state/audit" | wc -l)
     (( n < MAX_CHANGES_PER_HOUR )) || refuse "already $n changes in the last hour on this host. Report needs_human."
 }
 
@@ -61,3 +66,9 @@ action_run_fixed() {  # the controller calls this after a run that ended as fixe
     printf '%s\n' "${problems[@]}" | awk -F'\t' 'NR == FNR { p[$0]; next } !($3 in p)' - "$host_state/restarts" > "$host_state/restarts.new"
     mv "$host_state/restarts.new" "$host_state/restarts"
 }
+# Controllers tell the hosts that they are alive, so a standby knows when to take over.
+action_beat() {  # <controller>
+    [[ ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || refuse "usage: beat <controller>"
+    mkdir -p "$host_state/controllers"; touch "$host_state/controllers/$1"
+}
+action_controllers() { local f; for f in "$host_state"/controllers/*; do [[ -f $f ]] && echo "${f##*/} $(($(date +%s) - $(stat -c %Y "$f")))"; done; true; }
