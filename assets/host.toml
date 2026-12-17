@@ -1,0 +1,33 @@
+# What fixus may do on this machine: ~/.config/fixus/host.toml, or /etc/fixus/host.toml on a remote host, where
+# it must belong to root. Whatever isn't allowed here can't be restarted.
+mode = "watch"                   # watch: only tell me; ask: I approve each change; act: do it
+engine = "podman"                # or docker
+service_user = ""                # when another user owns the services
+
+# Quadlets and Compose containers may be restarted unless you say otherwise; databases never are.
+# quadlets = false
+# compose = false
+# containers = ["portainer"]     # docker: containers that aren't in a Compose file
+# user_units = ["backup"]        # user services
+# system_units = ["cloudflared"] # system services; needs passwordless sudo
+# jobs = ["backup"]              # running these again doesn't count as a restart
+# never = '^(.*[-_])?(postgres(ql)?|db|mariadb|mysql|redis)$'
+
+# More actions than the standard ones
+# actions = ["tailscale", "system", "arr", "restic", "upgrade"]
+
+# [limits]
+# changes_per_hour = 10
+# restart_every = "24h"          # one restart per unit and problem
+
+# [health]
+# jellyfin = "http://127.0.0.1:8096/health"
+
+# [in_use]                       # don't restart it while someone is using it
+# jellyfin = "jellyfin"          # or stash, nzbget, or a script in in-use.d/
+
+# [reload]
+# gateway = "nginx"              # or prometheus
+
+# [aliases]                      # when the monitoring calls it something else
+# nightly-job = "backup"

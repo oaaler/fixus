@@ -23,14 +23,16 @@ while IFS=: read -r f link; do
 done < <(grep -oE '\]\([^) ]+\)' README.md | sed -E 's/^\]\((.*)\)$/README.md:\1/'
          grep -oE '\]\(https://github.com/oaaler/fixus/blob/main/[^) ]+\)' docs/*.md | sed -E 's/:\]\((.*)\)$/:\1/')
 
-# Settings, secrets and other NAMES_LIKE_THIS appear in the code.
+# Settings like `this_one`, and secrets like THIS_ONE, exist. TOML blocks are checked by "go test".
 while read -r name; do
-    grep -rqw -- "$name" lib host monitors notifiers install.sh || [[ $name == FIXUS_SSH_KEY_* ]] || fail "unknown setting $name"
-done < <(grep -ohE '`[^`]+`|^[A-Z_]+=|[ (][A-Z_]+=' "${docs[@]}" | grep -oE '\b[A-Z]+(_[A-Z0-9]+)+\b|\bMODE\b|\bHOSTS\b|\bACTIONS\b' | sort -u)
+    [[ $name != action_* ]] || continue   # functions you write yourself
+    name=${name#fixus_}                   # metrics have their names without it in the code
+    grep -rqw --include='*.toml' --include='*.sh' --include='*.go' -e "$name" examples assets internal || [[ $name == FIXUS_SSH_KEY_* ]] || fail "unknown name $name"
+done < <(grep -ohE '`[^`]+`' "${docs[@]}" | grep -oE '\b[A-Z]+(_[A-Z0-9]+)+\b|\b[a-z]+(_[a-z]+)+\b' | sort -u)
 
 # Commands and actions exist. Example hosts are home and vps.
-commands=" $(sed -nE 's/^ +([a-z|-]+)\) .*/\1/p; s/.*case \$1 in ([a-z|]+)\).*/\1/p' bin/fixus | tr '|\n' '  ') "
-actions=" help $(sed -nE 's/^#\+?: *([a-z0-9-]+).*/\1/p' host/actions/*.sh examples/actions.d/*.sh | tr '\n' ' ') "
+commands=" $(sed -nE 's/^var commands = .*\{(.*)\}/\1/p' internal/controller/cli.go | tr -d '",') "
+actions=" help $(sed -nE 's/.*(reads|changes)\("([a-z0-9-]+).*/\2/p' internal/host/actions.go | tr '\n' ' ') $(sed -nE 's/^#\+?: *([a-z0-9-]+).*/\1/p' examples/actions.d/*.sh | tr '\n' ' ') "
 while read -r _ word action; do
     case $word in
         home|vps|'<host>') [[ -z $action || $actions == *" $action "* ]] || fail "unknown action: fixus $word $action" ;;
@@ -40,7 +42,7 @@ done < <(awk '/^```/ { on = !on; next } on' "${docs[@]}" | grep -oE '^fixus .*' 
          grep -ohE '`fixus [^`]+`' "${docs[@]}" | tr -d '`' | awk '{ print $1, $2, $3 }')
 
 # Every metric is documented, and every documented one exists.
-comm -3 <(grep -oE '\bm\("[a-z_]+"' lib/metrics.sh | sed 's/m("\(.*\)"/fixus_\1/' | sort -u) <(grep -oE 'fixus_[a-z_]+' docs/metrics.md | sort -u) > "$T/metrics"
+comm -3 <(grep -oE '\badd\("[a-z_]+"' internal/controller/history.go | sed 's/add("\(.*\)"/fixus_\1/' | sort -u) <(grep -oE 'fixus_[a-z_]+' docs/metrics.md | sort -u) > "$T/metrics"
 [[ ! -s $T/metrics ]] || fail "in the code but not in docs/metrics.md, or the other way round: $(tr -s '\t\n' '  ' < "$T/metrics")"
 
 # Every page is in the menu.

@@ -21,12 +21,12 @@ it only tells you what it would do.
 
 ## Start
 
-You need Linux with systemd, bash, `jq`, `curl`, [Claude Code](https://code.claude.com/docs), and `sops` and `age`
+You need Linux with systemd, [Claude Code](https://code.claude.com/docs), and `sops` and `age`
 for your tokens.
 
 ```sh
-git clone https://github.com/oaaler/fixus && cd fixus
-./install.sh
+curl -fsSLO https://raw.githubusercontent.com/oaaler/fixus/main/install.sh
+bash install.sh
 fixus init
 fixus doctor
 systemctl --user enable --now fixus.timer

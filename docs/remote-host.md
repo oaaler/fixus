@@ -4,25 +4,35 @@
 fixus host add vps me@vps.example.com      # or user@host:port, or a name from your SSH config
 ```
 
-It logs in with your own SSH access, installs `fixus-host` there (owned by root; sudo asks for your password),
-makes a key that can run only that program, adds it to `authorized_keys`, saves the private key in your
-encrypted secrets file, and tries it. The host starts in watch mode.
+It logs in with your own SSH access, installs the same program there as `fixus-host` (owned by root; sudo asks
+for your password), makes a key that can run only that, adds it to `authorized_keys`, saves the private key in
+your encrypted secrets file, and tries it. The host starts in watch mode. Nothing else is needed there.
 
-Then edit `/etc/fixus/host.conf` on that host. System services, reboots and upgrades need passwordless sudo for
-that account. Without it, leave `SYSTEM_UNITS` empty and the `system` and `upgrade` actions off.
+Then edit `/etc/fixus/host.toml` on that host. System services, reboots and upgrades need passwordless sudo for
+that account. Without it, leave `system_units` empty and the `system` and `upgrade` actions off.
 
-**Docker:** the account must be in the `docker` group, or set `SERVICE_USER=root` with passwordless sudo.
+**Docker:** the account must be in the `docker` group, or set `service_user = "root"` with passwordless sudo.
 
-**To remove a host:** delete its line in `fixus.conf`, and the `fixus-vps` line in `authorized_keys` there.
+**To remove a host:** delete its line in `fixus.toml`, and the `fixus-vps` line in `authorized_keys` there.
 
 ## A standby
 
 A second controller can take over when the first one is silent. Set up fixus there too, with the same monitor
-and hosts, and let both reach at least one common host:
+and hosts, and let both reach at least one common host. In `fixus.toml` on the main controller, which then tells
+that host every round that it is alive:
 
-```bash
-BEAT_TO=(vps) CONTROLLER=home       # fixus.conf on the main controller: tells vps every round that it is alive
-STANDBY_FOR=home                    # fixus.conf on the standby: works when nothing was heard for 20 minutes
+```toml
+[standby]
+name = "home"
+beat_to = ["vps"]
+```
+
+On the standby, which works when nothing was heard for that long:
+
+```toml
+[standby]
+for = "home"
+after = "20m"
 ```
 
 If both are active for a moment, that's fine: each host allows one change at a time and one restart per problem.
@@ -31,12 +41,12 @@ If both are active for a moment, that's fine: each host allows one change at a t
 ## By hand
 
 What `host add` does, if you'd rather do it yourself.
-**On the remote host:**
+
+**On the remote host**, with the program from the [releases](https://github.com/oaaler/fixus/releases):
 
 ```sh
-git clone https://github.com/oaaler/fixus && cd fixus
-sudo ./install.sh host
-sudoedit /etc/fixus/host.conf          # what may be restarted there
+sudo ./fixus-linux-amd64 install-host
+sudoedit /etc/fixus/host.toml          # what may be restarted there
 ```
 
 **On the controller**, make a key and put it in the [secrets file](secrets.md) as `FIXUS_SSH_KEY_VPS_B64`:
@@ -54,11 +64,13 @@ rm fixus-key
 restrict,command="/usr/local/sbin/fixus-host" ssh-ed25519 AAAA... fixus
 ```
 
-**On the controller**, add the host to `fixus.conf`. Connect once with your normal key first, so its host key
+**On the controller**, add the host to `fixus.toml`. Connect once with your normal key first, so its host key
 is in `known_hosts`.
 
-```bash
-HOSTS=([home]=local [vps]=me@vps.example.com:22)
+```toml
+[hosts]
+home = "local"
+vps = "me@vps.example.com:22"
 ```
 
 `fixus vps help` should now list the actions.

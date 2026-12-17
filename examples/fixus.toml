@@ -1,0 +1,45 @@
+# ~/.config/fixus/fixus.toml, on the machine that runs the loop. The commented lines are the defaults.
+monitor = "gatus"                          # or uptime-kuma, alertmanager, or the path of your own
+monitor_url = "http://127.0.0.1:8080"
+notifier = "stdout"                        # or pushover, ntfy, or the path of your own
+# notifier_url = "https://ntfy.sh/my-topic"
+web_domains = ["github.com"]               # sites Claude may read, such as release notes
+# skip_checks = "NEEDS_MIGRATION"          # regex on "name: error": never given to Claude
+# slow_checks = "^Updates / "              # regex on the name: tried once a day
+# heartbeat = "heartbeat"                  # a command, run with "true" or "false <reason>" after each round
+# secrets = "secrets.env"                  # relative to this folder
+# plain_secrets = false                    # true: an unencrypted file is fine
+# runbook = "runbook.md"
+# notes = "notes.md"                       # extra rules for Claude
+# known_hosts = "~/.ssh/known_hosts"
+# ssh_key = "~/.ssh/fixus"                 # one key of your own, instead of one per host in the secrets
+
+[hosts]
+home = "local"
+# vps = "me@vps.example.com:22"            # "fixus host add" writes this
+
+[known_fixes]                              # tried once before Claude is asked
+# "Media / Jellyfin" = "home start jellyfin"
+
+[claude]
+# model = "sonnet"
+# max_turns = 80
+# time_limit = "75m"
+
+[limits]
+# runs_per_hour = 6
+# parallel = 2
+# retry_after = "1h"
+# slow_retry_after = "24h"                 # after "needs you", and for slow_checks
+
+[metrics]
+# file = "metrics.prom"                    # default: in ~/.local/state/fixus/
+# otlp = "http://127.0.0.1:4318"
+
+[standby]                                  # see docs/remote-host.md
+# name = "home"                            # default: this machine's name
+# beat_to = ["vps"]
+# for = "home"
+# after = "20m"
+
+[env]                                      # for your own monitor and notifier

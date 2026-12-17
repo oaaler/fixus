@@ -1,39 +1,40 @@
 name: test
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
 permissions:
   contents: read
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install age and sops
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q age
-          gh release download v3.10.2 -R getsops/sops -p 'sops-v3.10.2.linux.amd64' -O sops
-          sudo install -m 755 sops /usr/local/bin/sops
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: shellcheck -x -S warning bin/* lib/run lib/setup lib/*.sh host/fixus-host host/upgrade host/*.sh host/*/*.sh monitors/* notifiers/* install.sh tests/*.sh
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: sudo tests/tools.sh
+      - run: test -z "$(gofmt -l . | tee /dev/stderr)" && go vet ./... && go vet -tags fixustest ./... && go test ./...
+      - run: shellcheck -x -S warning -s bash -e SC2034,SC2154 assets/*.sh install.sh tests/*.sh examples/*/*.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # lets the upgrade tests use unshare
       - run: tests/run.sh
+  real:   # with real Docker, systemd, SSH and sudo, on the runner itself
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: sudo tests/tools.sh
+      - run: CGO_ENABLED=0 go build -trimpath -o build/fixus . && tests/real.sh
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
       - run: tests/docs.sh
       - run: pip install -q zensical==0.1.6 && zensical build --clean --strict
-
-  real:   # with real Docker, systemd, SSH and sudo, on the runner itself
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install age and sops
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q age
-          gh release download v3.10.2 -R getsops/sops -p 'sops-v3.10.2.linux.amd64' -O sops
-          sudo install -m 755 sops /usr/local/bin/sops
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: tests/real.sh
-        timeout-minutes: 15

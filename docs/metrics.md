@@ -7,9 +7,9 @@ Import [grafana/fixus.json](https://github.com/oaaler/fixus/blob/main/grafana/fi
 `fixus run` writes its metrics every time it runs. There are two ways to get them into Prometheus:
 
 - **node_exporter:** point its textfile collector at the file, with
-  `METRICS_FILE=/var/lib/node_exporter/textfile/fixus.prom` in `fixus.conf`. The default is
+  `file = "/var/lib/node_exporter/textfile/fixus.prom"` under `[metrics]` in `fixus.toml`. The default is
   `~/.local/state/fixus/metrics.prom`.
-- **OpenTelemetry collector:** set `METRICS_OTLP=http://127.0.0.1:4318`. Its metrics expiration must be longer than
+- **OpenTelemetry collector:** set `otlp = "http://127.0.0.1:4318"` there. Its metrics expiration must be longer than
   the time between two runs of the loop.
 
 They include check names and Claude's one-line summaries, so treat them like the rest of your monitoring.

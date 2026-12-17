@@ -4,7 +4,7 @@
 
 `~/.config/fixus/secrets.env` is encrypted with [sops](https://github.com/getsops/sops) and
 [age](https://github.com/FiloSottile/age). It is decrypted in memory for each run. An unencrypted file is
-refused, unless you set `ALLOW_PLAIN_SECRETS=yes` in `fixus.conf`.
+refused, unless you set `plain_secrets = true` in `fixus.toml`.
 
 ```sh
 mkdir -p ~/.config/sops/age
@@ -15,7 +15,7 @@ sops edit secrets.env
 ```
 
 Fill in the values only after encrypting, as above, so they are never on disk in plain text. The key is read
-from `~/.config/sops/age/keys.txt`; set `SOPS_AGE_KEY_FILE` for another place, and `SECRETS` in `fixus.conf`
+from `~/.config/sops/age/keys.txt`; set `SOPS_AGE_KEY_FILE` for another place, and `secrets` in `fixus.toml`
 for another secrets file. YAML and JSON files with flat keys work too.
 
 | Name | For |
@@ -29,5 +29,4 @@ for another secrets file. YAML and JSON files with flat keys work too.
 Variables that are already set win, so systemd credentials or another secret manager work too. Claude itself
 only gets its own login token.
 
-Actions can read an encrypted file on their host with `load_secrets <file>`; see
-[restic.sh](https://github.com/oaaler/fixus/blob/main/host/actions/restic.sh).
+Actions can read an encrypted file on their host with `load_secrets <file>`; see [Extending](extending.md).

@@ -35,13 +35,13 @@ flowchart LR
 
 ## Quick start
 
-You need Linux with systemd, bash, `jq`, `curl`, [Claude Code](https://code.claude.com/docs) and a
+You need Linux with systemd, [Claude Code](https://code.claude.com/docs) and a
 [Gatus](https://github.com/TwiN/gatus), Uptime Kuma or Alertmanager. `sops` and `age` keep your tokens
 encrypted. Docker Compose containers and Podman quadlets are found by themselves; list other systemd services.
 
 ```sh
-git clone https://github.com/oaaler/fixus && cd fixus
-./install.sh
+curl -fsSLO https://raw.githubusercontent.com/oaaler/fixus/main/install.sh
+bash install.sh
 fixus init                                                   # asks a few questions
 fixus doctor
 fixus run --dry-run --fake "Media / Jellyfin: status 502"    # shows the prompt, changes nothing
@@ -49,7 +49,7 @@ systemctl --user enable --now fixus.timer
 ```
 
 It starts in **watch mode**: Claude looks into failures and tells you what it would do. When you trust it, set
-`MODE=act` (or `ask`) in `~/.config/fixus/host.conf`.
+`mode = "act"` (or `"ask"`) in `~/.config/fixus/host.toml`.
 
 Another machine takes one command:
 
@@ -74,15 +74,15 @@ fixus host add vps me@vps.example.com
 
 ## Extend it
 
-Everything is a small bash file in a folder. Yours go next to your config, so updates don't touch them.
+fixus is one program. What you add are small scripts next to your config, so updates don't touch them.
 
 | To add | Put a file in | Example |
 |---|---|---|
 | an action | `actions.d/` | [certs.sh](examples/actions.d/certs.sh) |
-| an "is it in use?" check | `in-use.d/` | [jellyfin.sh](host/in-use/jellyfin.sh) |
-| an upgrade | `upgrades.d/` | [myapp.sh](examples/upgrades.d/myapp.sh), [apt.sh](examples/upgrades.d/apt.sh) |
-| a monitor | anywhere, set `MONITOR` | [gatus.sh](monitors/gatus.sh), [uptime-kuma.sh](monitors/uptime-kuma.sh) |
-| a notifier | anywhere, set `NOTIFIER` | [ntfy.sh](notifiers/ntfy.sh) |
+| an "is it in use?" check | `in-use.d/` | [how](docs/extending.md#in-use-checks-in-usedkindsh) |
+| an upgrade | `upgrades.d/` | [myapp.toml](examples/upgrades.d/myapp.toml), [apt.sh](examples/upgrades.d/apt.sh) |
+| a monitor | anywhere, set `monitor` | [how](docs/extending.md#monitors) |
+| a notifier | anywhere, set `notifier` | [how](docs/extending.md#notifiers) |
 
 A whole action:
 
@@ -106,8 +106,8 @@ As a site: https://oaaler.github.io/fixus/
 
 ## Development
 
-`tests/run.sh` runs everything against fake services in a temporary folder. `tests/real.sh` breaks and upgrades
+`go build .` builds it and `go test ./...` runs the small tests. `tests/run.sh` runs everything against fake services in a temporary folder. `tests/real.sh` breaks and upgrades
 real containers over SSH; it runs on GitHub, on a machine that is thrown away.
-`tests/docs.sh` checks that commands, settings and metrics in the docs exist.
+`tests/docs.sh` checks that commands, settings and metrics in the docs exist. A tag like `v0.4.0` makes a release.
 
 MIT license. Not affiliated with Anthropic or the Gatus project.

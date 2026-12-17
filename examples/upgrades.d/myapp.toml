@@ -1,0 +1,16 @@
+# /etc/fixus/upgrades.d/myapp.toml: "fixus vps upgrade myapp 2.1.0"
+# Dumps the database, changes the tag in git, deploys, waits for health, and rolls back when it stays unhealthy.
+image = "ghcr.io/example/myapp"
+version = '^[0-9]+\.[0-9]+\.[0-9]+$'       # what a version may look like
+units = ["myapp"]                          # quadlets, or services in the Compose file
+ready_url = "http://127.0.0.1:8080/health"
+# tag_suffix = "-alpine"
+# compose = "/home/me/stack/compose.yml"   # with Docker Compose, instead of quadlets
+# ready_timeout = "15m"
+# ready_command = "..."                    # bash, instead of ready_url
+# after = "..."                            # bash, when it worked
+
+[database]                                 # optional
+container = "myapp-postgres"
+user = "myapp"
+name = "myapp"
