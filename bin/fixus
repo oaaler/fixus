@@ -6,17 +6,18 @@
 #   fixus hosts                    the hosts in your config
 #   fixus needs                    what Claude was missing to solve things, most wanted first
 #   fixus history [n]              the last runs: when, result, checks, what happened
+#   fixus pause [2h], resume       stop calling Claude for a while
 #   fixus doctor                   check the setup
 set -euo pipefail
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
 # shellcheck source=lib/common.sh
 source "$root/lib/common.sh"
-# shellcheck source=lib/ledger.sh
-source "$root/lib/ledger.sh"
 
 run_on() {  # <host> <action> [args]
     local host=$1 dest port=22; shift
     dest=${HOSTS[$host]}
+    # Inside a run, the host is told which problems this is about, so it can apply its limits.
+    if [[ -n ${FIXUS_INSIDE_RUN:-} ]]; then set -- "@$(problem_ids)" "$@"; fi
     if [[ $dest == local ]]; then "$root/host/fixus-host" "$@"; return; fi
     [[ $dest == *:* ]] && { port=${dest##*:}; dest=${dest%:*}; }
     need_ssh_key || return 2
@@ -25,15 +26,16 @@ run_on() {  # <host> <action> [args]
         -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS" -p "$port" "$dest" "$@"
 }
 
-restart() {  # <host> <unit>: at most once per problem in RESTART_LIMIT
-    local host=$1 unit=${2%.service}
-    if [[ " ${NO_RESTART_LIMIT[*]} " != *" $unit "* ]]; then
-        restarted_before "$host/$unit" && die "refused: $unit was already restarted for this problem and that didn't fix it. Look for another cause, or report needs_human."
-        run_on "$host" restart "$unit" || return
-        record_restart "$host/$unit"
-    else
-        run_on "$host" restart "$unit"
+pause() {  # [30m|12h|2d]
+    local until=0 n=${1%?}
+    if [[ -n $1 ]]; then
+        [[ $1 =~ ^[0-9]+[mhd]$ ]] || die "usage: fixus pause [30m|12h|2d]"
+        case $1 in *m) until=$((n * 60)) ;; *h) until=$((n * 3600)) ;; *d) until=$((n * 86400)) ;; esac
+        until=$(($(date +%s) + until))
     fi
+    mkdir -p "$state"; echo "$until" > "$state/paused"
+    if (( until )); then echo "paused until $(date -d "@$until" '+%F %H:%M')"; else echo "paused until: fixus resume"; fi
+    echo "A run that is already busy goes on."
 }
 
 needs() {
@@ -63,21 +65,23 @@ doctor() {
 }
 
 case ${1:-help} in
-    help|-h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    help|-h|--help) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
-if [[ $1 == run ]]; then
-    [[ -z ${FIXUS_INSIDE_RUN:-} ]] || die "refused: this already is a run"
-    exec "$root/lib/run" "${@:2}"
-fi
+case $1 in run|pause|resume) [[ -z ${FIXUS_INSIDE_RUN:-} ]] || die "refused: not from inside a run" ;; esac
+[[ $1 != run ]] || exec "$root/lib/run" "${@:2}"
 load_config
 case $1 in
     monitor) shift; run_monitor "$@" ;;
     hosts) for h in "${!HOSTS[@]}"; do printf '%s\t%s\n' "$h" "${HOSTS[$h]}"; done | sort ;;
     needs) needs ;;
+    pause) pause "${2:-}" ;;
+    resume) rm -f "$state/paused"; echo "fixus is on" ;;
+    version) cat "$root/VERSION" ;;
     history) history "${2:-20}" ;;
     doctor) doctor ;;
     *)
         host=$1; shift
         [[ -n ${HOSTS[$host]+x} ]] || die "unknown host or command '$host' (hosts: ${!HOSTS[*]})"
-        if [[ ${1:-} == restart && -n ${2:-} ]]; then restart "$host" "$2"; else run_on "$host" "${@:-help}"; fi ;;
+        [[ -z ${FIXUS_INSIDE_RUN:-} || ${1:-} != run-fixed ]] || die "refused: not for Claude"
+        run_on "$host" "${@:-help}" ;;
 esac

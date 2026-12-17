@@ -17,7 +17,7 @@ case ${1:-controller} in
         f=$HOME/.local/bin/fixus
         if [[ -e $f && $(readlink "$f") != "$lib"/* ]]; then echo "not replacing $f, which is not from this repo; move it away first" >&2; exit 1; fi
         mkdir -p "$HOME/.local/lib" "$HOME/.local/bin" "$conf"/{actions.d,in-use.d} "$units"
-        put "$lib" bin lib host monitors notifiers prompts
+        put "$lib" VERSION bin lib host monitors notifiers prompts
         ln -sf "$lib/bin/fixus" "$HOME/.local/bin/"
         for f in fixus.conf host.conf runbook.md; do copy "$src/examples/$f" "$conf/$f"; done
         for f in fixus.service fixus.timer; do copy "$src/examples/systemd/$f" "$units/$f"; done
@@ -35,7 +35,7 @@ EOF
     host)
         (( EUID == 0 )) || { echo "run this with sudo" >&2; exit 2; }
         install -d -m 755 /etc/fixus /etc/fixus/{actions.d,in-use.d,upgrades.d} /usr/local/lib
-        put /usr/local/lib/fixus lib host
+        put /usr/local/lib/fixus VERSION lib host
         ln -sf /usr/local/lib/fixus/host/fixus-host /usr/local/sbin/fixus-host
         copy "$src/examples/host.conf" /etc/fixus/host.conf
         echo "Next: edit /etc/fixus/host.conf and add the SSH key (docs/remote-host.md)" ;;

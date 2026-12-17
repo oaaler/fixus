@@ -6,7 +6,7 @@ they must be owned by root.
 ## Actions: `actions.d/<any>.sh`
 
 ```bash
-#: cache-clear <app> | empty the cache of an app
+#+: cache-clear <app> | empty the cache of an app
 action_cache_clear() {
     want_unit "${1:-}"                                # sets $unit, or refuses
     as_user podman exec "$unit" rm -rf /cache/tmp
@@ -14,7 +14,9 @@ action_cache_clear() {
 }
 ```
 
-- `cache-clear` calls `action_cache_clear`. The `#:` line is what Claude sees in `help`.
+- `cache-clear` calls `action_cache_clear`. The comment is what Claude sees in `help`.
+- `#+:` changes something, `#:` only reads. Actions that change something go through the host's
+  [mode and limits](limits.md). One without a comment counts as a change.
 - There are at most two arguments, limited to letters, digits and `_ . @ -`. Check them against a list anyway.
 - Make it narrow: one app, one effect. Claude will use whatever you add.
 

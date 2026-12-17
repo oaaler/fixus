@@ -19,13 +19,14 @@ run_record() {  # <transcript> <run> <time> <result> <summary>; check names on s
 
 metrics_json() {  # <monitor up 0/1> <failing> <running 0/1> -> [{name, type, help, labels, value}]
     jq -sc --argjson now "$(date +%s)" --argjson up "$1" --argjson failing "$2" --argjson running "$3" \
-        --rawfile waiting "$state/needs-you" --rawfile needs "$state/needs.tsv" --rawfile hosts "$state/hosts-up" '
+        --argjson paused "$(paused && echo 1 || echo 0)" --rawfile waiting "$state/needs-you" --rawfile needs "$state/needs.tsv" --rawfile hosts "$state/hosts-up" '
         def m($name; $type; $help; $labels; $value): {name: ("fixus_" + $name), type: $type, help: $help, labels: $labels, value: $value};
         def rows: split("\n") | map(select(. != ""));
         . as $h
         | ({fixed: 0, not_fixed: 1, needs_human: 2, failed: 3}) as $code
         | [ m("loop_last_run_timestamp_seconds"; "gauge"; "When the loop last ran"; {}; $now),
             m("loop_running"; "gauge"; "1 while Claude is working"; {}; $running),
+            m("paused"; "gauge"; "1 while fixus is paused"; {}; $paused),
             m("monitor_up"; "gauge"; "1 when the monitoring answered"; {}; $up),
             m("checks_failing"; "gauge"; "Checks that fail now"; {}; $failing),
             m("checks_waiting"; "gauge"; "Checks that need a person"; {}; ($waiting | rows | length)),

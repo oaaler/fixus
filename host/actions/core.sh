@@ -9,9 +9,12 @@
 #: df | disk space
 #: free | memory and load
 #: wait <seconds> | pause, at most 120
-#: reload <unit> | re-read the config without stopping
-#: start <unit> | start a stopped unit; does nothing when it runs
-#: restart <unit> | last resort; refused while the app is in use
+#+: reload <unit> | re-read the config without stopping
+#+: start <unit> | start a stopped unit; does nothing when it runs
+#+: restart <unit> | last resort; refused while the app is in use
+#+: approve <number> | run something that waits for approval (a person, not Claude)
+#: pending | what waits for approval
+#: audit [lines] | every change that was made or refused here
 #: evidence <unit> | status and logs saved just before the last restart
 # shellcheck shell=bash disable=SC2154
 lines() { [[ ${1:-} =~ ^[0-9]{1,3}$ ]] && (( 10#$1 <= 300 )) && echo "$((10#$1))" || echo 80; }
@@ -55,10 +58,14 @@ action_start() {
 }
 action_restart() {
     local why; want_unit "${1:-}"; may_start
+    if restarted_before "$unit"; then
+        refuse "$unit was already restarted for this problem and that didn't fix it. Look for another cause, or report needs_human."
+    fi
     if why=$(in_use "$unit"); then refuse "$why. Try again later, or report it."; fi
     mkdir -p "$evidence_dir"; find "$evidence_dir" -name '*.log' -mtime +30 -delete
     { uctl status --no-pager -n 0 "$unit.service" || true; show_logs "$unit" 300; } 2>&1 | redact > "$evidence_dir/$unit.$(date +%Y%m%d-%H%M%S).log" || true
     uctl restart --no-block "$unit.service"
+    record_restart "$unit"
     echo "restart of $unit requested; check its status after a wait. Logs from before: evidence $unit"
 }
 action_evidence() {

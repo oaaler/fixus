@@ -7,8 +7,6 @@ set -uo pipefail
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
 # shellcheck source=lib/common.sh
 source "$root/lib/common.sh"
-# shellcheck source=lib/ledger.sh
-source "$root/lib/ledger.sh"
 # shellcheck source=lib/metrics.sh
 source "$root/lib/metrics.sh"
 
@@ -23,7 +21,7 @@ while (( $# )); do
 done
 load_config
 mkdir -p "$state/runs" "$runtime/work"
-touch "$state"/{prev,attempts,needs-you,needs.tsv,restarts}
+touch "$state"/{prev,attempts,needs-you,needs.tsv,history.jsonl,known}
 
 if ! $dry; then exec 9> "$runtime/lock"; flock -n 9 || { echo "already running"; exit 0; }; fi
 
@@ -36,10 +34,40 @@ up=1 n_failing=0
 finish() { rm -f "$state/current-checks"; $dry || write_metrics "$up" "$n_failing" 0 || echo "writing metrics failed" >&2; }
 trap finish EXIT
 
+in_run() { FIXUS_INSIDE_RUN=1 "$root/bin/fixus" "$@" < /dev/null; }   # limited like Claude is
+
+# Known fixes: "known" has <state> <check> <command>; "wait" until the next round shows whether it helped.
+settle_known() {  # needs current=(failing checks)
+    local st check cmd
+    while IFS=$'\t' read -r st check cmd; do
+        if grep -qxF -- "$check" <<< "$(printf '%s\n' "${current[@]}")"; then printf 'failed\t%s\t%s\n' "$check" "$cmd"
+        elif [[ $st == wait ]]; then
+            read -r -a c <<< "$cmd"
+            jq -nc --argjson t "$(date +%s)" --arg run "$(date +%Y%m%d-%H%M%S)" --arg check "$check" --arg cmd "$cmd" --arg h "${c[0]}" --arg a "${c[1]}" \
+                '{t: $t, run: $run, result: "fixed", checks: [$check], summary: "Known fix, without Claude: fixus \($cmd)", seconds: 0, turns: 0, cost: 0, known: true, actions: [{host: $h, action: $a, refused: false}]}' >> "$state/history.jsonl"
+            notify "fixus: fixed" "$check"$'\n'"Known fix, without Claude: fixus $cmd"
+            echo "$check" > "$state/current-checks"
+            "$root/bin/fixus" "${c[0]}" "@$(problem_ids)" run-fixed < /dev/null > /dev/null 2>&1
+            rm -f "$state/current-checks"
+        fi
+    done < "$state/known" > "$state/known.new"
+    mv "$state/known.new" "$state/known"
+}
+known_fix() {  # <check>: succeeds when it was applied now, so Claude can wait a round
+    local cmd=${KNOWN_FIXES[$1]:-} c ok=1
+    [[ -n $cmd ]] && ! grep -qxF -- "$1" <<< "$(cut -f2 "$state/known")" || return 1
+    read -r -a c <<< "$cmd"
+    echo "$1" > "$state/current-checks"
+    if in_run "${c[@]}"; then ok=0; fi
+    rm -f "$state/current-checks"
+    printf '%s\t%s\t%s\n' "$([[ $ok == 0 ]] && echo wait || echo failed)" "$1" "$cmd" >> "$state/known"
+    return "$ok"
+}
+
 # 1. What is failing?
 if [[ -n $fake ]]; then failing=$fake rc=1; else failing=$(run_monitor); rc=$?; fi
 case $rc in
-    0) $dry || { : > "$state/prev"; : > "$state/needs-you"; }; heartbeat true; exit 0 ;;
+    0) $dry || { current=(); settle_known; : > "$state/prev"; : > "$state/needs-you"; }; heartbeat true; exit 0 ;;
     1) ;;
     *) up=0; echo "monitor unreachable" >&2; exit 0 ;;   # nothing to act on; let the monitor's own watcher alert
 esac
@@ -47,9 +75,14 @@ esac
 # 2. Which of those are worth a run? Failing twice in a row, and not tried recently.
 [[ -z $fake ]] && n_failing=$(grep -c . <<< "$failing")
 now=$(date +%s) current=() todo=()
+if [[ -z $fake ]] && ! $dry && paused; then echo "paused"; heartbeat true; exit 0; fi
+lines=()
 while IFS= read -r line; do
-    [[ -z $line || ( -n $SKIP_CHECKS && $line =~ $SKIP_CHECKS ) ]] && continue
-    check=${line%%: *} current+=("${line%%: *}")
+    [[ -z $line || ( -n $SKIP_CHECKS && $line =~ $SKIP_CHECKS ) ]] || { lines+=("$line"); current+=("${line%%: *}"); }
+done <<< "$failing"
+if [[ -z $fake ]] && ! $dry; then settle_known; fi   # before new ones are tried
+for line in "${lines[@]}"; do
+    check=${line%%: *}
     if [[ -z $fake ]]; then
         in_file "$check" prev || continue
         last=$(awk -F'\t' -v c="$check" '$2 == c { t = $1 } END { print t + 0 }' "$state/attempts")
@@ -57,14 +90,27 @@ while IFS= read -r line; do
         if [[ -n $SLOW_CHECKS && $check =~ $SLOW_CHECKS ]] || in_file "$check" needs-you; then wait=$SLOW_RETRY_AFTER; fi
         (( now - last >= wait )) || continue
     fi
-    todo+=("$line")
-done <<< "$failing"
+    tried=
+    if [[ -n ${KNOWN_FIXES[$check]:-} && -z $fake ]] && ! $dry; then
+        if known_fix "$check"; then continue; fi
+        tried=" (already tried, didn't help: fixus ${KNOWN_FIXES[$check]})"
+    fi
+    todo+=("$line$tried")
+done
 if [[ -z $fake ]] && ! $dry; then
     printf '%s\n' "${current[@]}" > "$state/prev"
     # Green again: forget its "needs you", so a new failure is tried right away.
     grep -xF -f "$state/prev" "$state/needs-you" > "$state/needs-you.new"; mv "$state/needs-you.new" "$state/needs-you"
 fi
 (( ${#todo[@]} )) || { heartbeat true; exit 0; }
+if [[ -z $fake ]] && ! $dry; then
+    n=$(jq -s --argjson min $((now - 3600)) 'map(select(.t >= $min and (.known | not))) | length' "$state/history.jsonl")
+    if (( n >= MAX_RUNS_PER_HOUR )); then
+        [[ -e $state/limited ]] || notify "fixus: waiting" "$n runs in the last hour (MAX_RUNS_PER_HOUR). Not looked at yet: $(names | paste -sd, | sed 's/,/, /g')"
+        touch "$state/limited"; heartbeat true; exit 0
+    fi
+    rm -f "$state/limited"
+fi
 
 # 3. Ask Claude. Values are put in quoted, so nothing in them is expanded.
 prompt=$(< "$root/prompts/fixer.md")
@@ -119,7 +165,11 @@ if [[ -n $needs ]]; then
     [[ -z $fake ]] && awk -F' *\\| *' -v d="$(date +%F)" -v c="$checks" -v OFS='\t' '{ print d, c, tolower($1), $2, $3 }' <<< "$needs" >> "$state/needs.tsv"
     wish=$'\n'"Would have helped: $(head -n 1 <<< "$needs" | awk -F' *\\| *' '{ print $2 }' | cut -c1-200)"
 fi
-[[ $word == fixed ]] && forget_restarts
+if [[ $word == fixed ]]; then   # it helped: a later failure may restart again
+    for h in "${!HOSTS[@]}"; do
+        if grep -q "fixus $h restart" "$log"; then "$root/bin/fixus" "$h" "@$(problem_ids)" run-fixed > /dev/null 2>&1; fi
+    done
+fi
 if [[ -z $fake ]]; then
     { grep -vxF -f "$state/current-checks" "$state/needs-you"
       [[ $word == needs_human ]] && cat "$state/current-checks"; } > "$state/needs-you.new"

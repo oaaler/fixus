@@ -8,19 +8,30 @@ export PATH=/usr/local/bin:/usr/bin:/bin
 here=$(dirname "$(readlink -f "$0")")
 # shellcheck source=host/lib.sh
 source "$here/lib.sh"
+# shellcheck source=host/guard.sh
+source "$here/guard.sh"
 
 if $remote; then read -r -a args <<< "$SSH_ORIGINAL_COMMAND"; else args=("$@"); fi
+problems=()
+if [[ ${args[0]:-} =~ ^@([0-9a-f]{8}(\.[0-9a-f]{8})*)$ ]]; then
+    IFS=. read -r -a problems <<< "${BASH_REMATCH[1]}"; args=("${args[@]:1}")
+fi
 (( ${#args[@]} <= 3 )) || refuse "too many arguments"
 for a in "${args[@]}"; do [[ $a =~ ^[A-Za-z0-9_.@][A-Za-z0-9_.@-]{0,63}$ ]] || refuse "bad argument '$a'"; done
 action=${args[0]:-help}
 load_actions
 
 if [[ $action == help ]]; then
-    echo "actions on $(hostname -s):"
-    # shellcheck disable=SC2154
-    sed -n 's/^#: *//p' "${action_files[@]}" | awk -F' *\\| *' '{ printf "  %-26s %s\n", $1, $2 }'
+    echo "fixus $(version) on $(hostname -s), mode: $MODE. Actions (* = changes something):"
+    # shellcheck disable=SC2154  # set by load_actions
+    sed -nE 's/^#(\+?): *(.*)/\1|\2/p' "${action_files[@]}" | awk -F' *[|] *' '{ printf "%s %-26s %s\n", ($1 == "+" ? "*" : " "), $2, $3 }'
     exit 0
 fi
-fn=action_${action//-/_}
-[[ $action =~ ^[a-z][a-z0-9-]*$ ]] && declare -F "$fn" >/dev/null || refuse "unknown action '$action' (try help)"
-"$fn" "${args[@]:1}"
+find_action() {  # sets fn
+    fn=action_${1//-/_}
+    [[ $1 =~ ^[a-z][a-z0-9-]*$ ]] && declare -F "$fn" >/dev/null || refuse "unknown action '$1' (try help)"
+}
+find_action "$action"
+mkdir -p "$host_state"
+if [[ $action != run-fixed ]] && changes_something "$action"; then guard; fi
+"$fn" "${args[@]:1}" 8>&-

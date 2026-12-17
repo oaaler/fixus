@@ -27,6 +27,7 @@ SYSTEM_UNITS=(tunnel)
 ALLOW_QUADLETS=no
 ALIASES=([nightly]=backup)
 IN_USE=([busy]=always [app]=never)
+NO_RESTART_LIMIT=(backup)
 RELOAD=([app]=test)
 reload_test() { echo "reload $1" >> "$CALLS"; }
 X
@@ -60,6 +61,39 @@ has "logs of any unit" "$(act logs other 5)" "log line of other"
 hasnt "logs are masked" "$(act logs other 5)" "abc123def456"
 ok "logs of something else" "$(act logs box-1)" "box log of box-1"
 has "unknown log" "$(act logs nope)" "refused: no service"
+
+echo "== host rules"
+conf() { sed -i '/^MODE=/d; /^MAX_CHANGES/d' "$C/host.conf"; [[ -z ${1:-} ]] || echo "$1" >> "$C/host.conf"; }
+P=@aaaaaaaa.bbbbbbbb
+: > "$CALLS"; rm -rf "$S/host"
+has "a run may restart" "$(act $P restart app)" "requested"
+has "once for this problem" "$(act @bbbbbbbb restart app)" "already restarted"
+has "not limited for another problem" "$(act @cccccccc restart app)" "requested"
+has "a person isn't limited" "$(act restart app)" "requested"
+act $P restart backup > /dev/null; has "jobs may run again" "$(act $P restart backup)" "requested"
+act $P run-fixed; has "fixed: may restart again" "$(act $P restart app)" "requested"
+has "audit" "$(act audit)" "run     restart app  (done)"
+has "audit has refusals" "$(act audit)" "(refused or failed)"
+conf MAX_CHANGES_PER_HOUR=3; has "limit per hour" "$(act @dddddddd restart app)" "changes in the last hour"
+has "reading isn't limited" "$(act @dddddddd logs other 5)" "log line"
+conf MODE=watch; : > "$CALLS"
+has "watch mode" "$(act $P start app)" "watch mode"
+has "watch mode: undeclared actions too" "$(printf 'action_sneaky() { echo ran; }\n' > "$C/actions.d/sneaky.sh"; act $P sneaky)" "watch mode"
+has "watch mode: reading is fine" "$(act $P status app)" ""
+ok "watch mode did nothing" "$(grep -cE ' (restart|start|reload) ' "$CALLS")" 0
+conf MODE=ask; rm -rf "$S/host"
+has "ask mode" "$(act $P restart app)" "approve 1"
+has "asking twice is one request" "$(act $P restart app)" "approve 1"
+has "a run can't approve" "$(act $P approve 1)" "refused"
+has "pending" "$(act pending)" "1  restart app"
+ok "nothing done yet" "$(grep -c ' restart ' "$CALLS")" 0
+has "a person approves" "$(act approve 1)" "restart of app requested"
+has "only once" "$(act approve 1)" "nothing pending"
+conf MODE=typo; has "a typo in MODE stops changes" "$(act $P restart app)" "MODE must be"
+conf; rm -rf "$S/host"; mkdir -p "$S/host"
+( flock 9; sed 's#flock -w 20#flock -w 0#' -i "$T/host/guard.sh"; act $P restart app > "$T/locked" ) 9> "$S/host/lock"
+has "one change at a time" "$(< "$T/locked")" "another change is busy"
+rm -f "$C/actions.d/sneaky.sh"; rm -rf "$S/host"
 has "remote needs root-owned config" "$(SSH_ORIGINAL_COMMAND='units' act 2>&1)" "refused:"
 
 echo "== secrets"
@@ -81,7 +115,6 @@ cat > "$C/fixus.conf" <<'X'
 HOSTS=([home]=local)
 MONITOR=$FAKE/bin/monitor
 NOTIFIER=$FAKE/bin/notifier
-NO_RESTART_LIMIT=(backup)
 SKIP_CHECKS='IGNORE_ME'
 X
 echo "my runbook" > "$C/runbook.md"
@@ -105,8 +138,8 @@ age 4000 attempts; loop; ok "again after an hour" "$(runs)" 2
 ok "but no second restart for the same problem" "$(restarts)" 1
 echo "needs_human" > "$T/verdict"; age 4000 attempts; loop; ok "needs you" "$(runs)" 3
 age 4000 attempts; loop; ok "then quiet for a day" "$(runs)" 3
-age 90000 attempts; echo fixed > "$T/verdict"; age 90000 restarts; loop; ok "next day" "$(runs)" 4
-ok "fixed clears the restart limit" "$(wc -l < "$S/restarts")" 0
+age 90000 attempts; echo fixed > "$T/verdict"; age 90000 host/restarts; loop; ok "next day" "$(runs)" 4
+ok "fixed clears the restart limit" "$(wc -l < "$S/host/restarts")" 0
 has "wishes are counted" "$("$T/bin/fixus" needs)" "4x app-settings"
 age 4000 attempts; echo needs_human > "$T/verdict"; age 90000 attempts; loop > /dev/null
 p=$(< "$S/metrics.prom")
@@ -118,10 +151,31 @@ has "metrics: wishes" "$p" 'fixus_access_wanted{slug="app-settings",what="read t
 has "metrics: refused action" "$p" 'fixus_actions_total{host="home",action="restart",outcome="refused"} 2'
 has "history" "$("$T/bin/fixus" history 1)" "needs_human  Apps / App"
 echo fixed > "$T/verdict"; : > "$T/silent"; age 90000 attempts; loop >/dev/null; has "no result is reported" "$(< "$T/notified")" "fixus: failed"
+has "Claude can't reset its limits" "$(FIXUS_INSIDE_RUN=1 "$T/bin/fixus" home run-fixed 2>&1)" "refused"
+has "Claude can't pause" "$(FIXUS_INSIDE_RUN=1 "$T/bin/fixus" pause 2>&1)" "refused"
 has "Claude can't start the loop" "$(FIXUS_INSIDE_RUN=1 "$T/bin/fixus" run --dry-run 2>&1)" "refused"
 has "and is marked as inside one" "$(< "$T/claude-env")" "FIXUS_INSIDE_RUN=1"
 has "unknown host" "$("$T/bin/fixus" mars restart app 2>&1)" "unknown host"
 has "doctor lists every problem" "$(sed -i 's/^NOTIFIER=.*/NOTIFIER=nope/' "$C/fixus.conf"; "$T/bin/fixus" doctor 2>&1)" "host home answers"
+
+echo "== pause, limits, known fixes"
+sed -i 's/^NOTIFIER=.*/NOTIFIER=$FAKE\/bin\/notifier/' "$C/fixus.conf"; rm -f "$T/silent"; rm -rf "$S"; : > "$CALLS"
+echo not_fixed > "$T/verdict"; printf 'Apps / App: down\nApps / Slow: late\n' > "$T/failing"; loop > /dev/null
+"$T/bin/fixus" pause 2h > /dev/null; loop > /dev/null; ok "paused: no Claude" "$(runs)" 0
+has "metrics: paused" "$(< "$S/metrics.prom")" "fixus_paused 1"
+echo $(($(date +%s) - 5)) > "$S/paused"; echo 'KNOWN_FIXES=(["Apps / App"]="home start app" ["Apps / Slow"]="home reload busy")' >> "$C/fixus.conf"
+loop > /dev/null; ok "pause ends; the refused known fix goes to Claude" "$(runs)" 1
+has "with what was tried" "$(< "$T/prompt")" "Apps / Slow: late (already tried, didn't help: fixus home reload busy)"
+hasnt "the other one waits a round" "$(sed -n 1,4p "$T/prompt")" "Apps / App"
+echo 'Apps / Slow: late' > "$T/failing"; loop > /dev/null
+has "known fix worked" "$(< "$T/notified")" "Known fix, without Claude: fixus home start app"
+has "and is in the history" "$("$T/bin/fixus" history 1)" "fixed  Apps / App"
+printf 'Apps / App: down\n' > "$T/failing"; loop > /dev/null; loop > /dev/null; n=$(runs); loop > /dev/null
+ok "known fix didn't help: Claude" "$(runs)" $((n + 1))
+has "told so" "$(< "$T/prompt")" "already tried, didn't help: fixus home start app"
+echo 'MAX_RUNS_PER_HOUR=2' >> "$C/fixus.conf"; age 4000 attempts; n=$(runs); loop > /dev/null
+ok "run limit" "$(runs)" "$n"; has "says so" "$(< "$T/notified")" "2 runs in the last hour"
+sed -i '/^KNOWN_FIXES/d; /^MAX_RUNS/d' "$C/fixus.conf"
 
 echo "== upgrade"
 if unshare -r true 2>/dev/null; then   # looks like root, but isn't

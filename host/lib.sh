@@ -1,6 +1,7 @@
 # Shared by host/fixus-host and host/upgrade: defaults, host.conf, and helpers for actions.
 # shellcheck shell=bash disable=SC2034,SC2154
 remote=false; [[ -n ${SSH_ORIGINAL_COMMAND+x} ]] && remote=true
+version() { cat "$here/../VERSION" 2>/dev/null || echo unknown; }
 refuse() { echo "refused: $*" >&2; exit 2; }
 
 if $remote || (( EUID == 0 )); then conf_dir=/etc/fixus
@@ -17,7 +18,12 @@ declare -A HEALTH=()              # name -> local health URL
 declare -A RELOAD=()              # unit -> nginx, prometheus, or a reload_<kind> function of your own
 declare -A IN_USE=()              # unit -> a file in host/in-use/ (or your in-use.d/)
 declare -A ARR=()                 # see actions/arr.sh
+MODE=act                          # what Claude may do here: act, ask (a person approves) or watch
+MAX_CHANGES_PER_HOUR=10           # for Claude, on this host
+RESTART_LIMIT=86400               # one restart per unit and problem in this many seconds
+NO_RESTART_LIMIT=()               # units that are jobs: running them again isn't a restart
 LOG_WITH_SUDO=no                  # yes when this user can't read the system journal itself
+host_state=${XDG_STATE_HOME:-$HOME/.local/state}/fixus/host
 evidence_dir=${XDG_STATE_HOME:-$HOME/.local/state}/fixus/evidence
 
 # What a remote caller triggers must not be changeable by the account it logs in to.

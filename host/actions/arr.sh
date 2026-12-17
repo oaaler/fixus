@@ -1,5 +1,5 @@
 #: arr-health <app> | problems the app reports about itself (Sonarr, Radarr, Prowlarr, ...)
-#: arr-recheck <app> | make the app test itself again (Prowlarr: all indexers too)
+#+: arr-recheck <app> | make the app test itself again (Prowlarr: all indexers too)
 # host.conf: ARR[sonarr]="http://127.0.0.1:8989/api/v3 /path/to/config.xml"
 # shellcheck shell=bash disable=SC2034
 arr_call() {  # <app> <path> [curl args]: the API key goes to curl on stdin, never in argv

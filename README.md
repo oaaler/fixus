@@ -25,6 +25,7 @@ flowchart LR
 - **Reads first.** Logs of every service, then a cause, then an action, then a check that it worked.
 - **Gentlest fix first.** Reload, start, restart, in that order. A restart is refused while the app is in
   use, and when it already failed to fix the same problem.
+- **You choose how far it goes.** Per host: only watch, ask first, or act. With limits and an off switch.
 - **Upgrades with a way back.** Dump the database, upgrade, wait for health, roll back if it stays unhealthy.
 - **Tells you what it lacked.** `fixus needs` lists the access that would have helped. It can't grant
   itself any.
@@ -61,6 +62,8 @@ Claude uses your own login, or a token from the [secrets file](docs/secrets.md).
 | `fixus monitor --all` | every check |
 | `fixus history` | the last runs and what happened |
 | `fixus needs` | what Claude was missing, most wanted first |
+| `fixus pause 2h` | stop for a while; `fixus resume` |
+| `fixus <host> audit` | every change made or refused there |
 | `fixus doctor` | check the setup |
 
 ## Extend it
@@ -86,6 +89,7 @@ More in [docs/extending.md](docs/extending.md).
 
 ## Docs
 
+- [Modes, limits and the off switch](docs/limits.md)
 - [Add a remote host](docs/remote-host.md)
 - [Secrets with sops and age](docs/secrets.md)
 - [Grafana dashboard and metrics](docs/metrics.md)

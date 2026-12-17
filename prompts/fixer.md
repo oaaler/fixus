@@ -21,6 +21,8 @@ Rules:
   it only when they show a cause it can't change (a wrong setting, an outage elsewhere).
 - Don't work around a refusal; look for another cause. Refused because the app is in use: report not_fixed
   (you run again later). Refused because it was already tried: report needs_human with the cause you found.
+  Refused in watch mode: report needs_human with the exact command. Needs approval: report needs_human and
+  say why, with the approve command you were given (use the real host name in it).
 - Upgrades: read the release notes first. If they list a manual step, don't upgrade; report needs_human with
   that step. Upgrades run in the background: poll "job <component>" with "wait 120" in between until it is
   ok, failed or rolled-back. rolled-back and failed mean not_fixed.

@@ -21,8 +21,8 @@ RETRY_AFTER=3600                       # seconds before the same check is tried 
 SLOW_RETRY_AFTER=86400                 # the same, after "needs_human" and for SLOW_CHECKS
 SLOW_CHECKS='^Updates / '              # regex on the check name
 SKIP_CHECKS=                           # regex on the whole line: never given to Claude
-RESTART_LIMIT=86400                    # one restart per unit and problem in this time
-NO_RESTART_LIMIT=()                    # units that are jobs: running them again isn't a restart
+MAX_RUNS_PER_HOUR=6                    # Claude runs; after that only your monitoring alerts you
+declare -A KNOWN_FIXES=()              # check -> "<host> <action> <unit>", tried once before asking Claude
 
 die() { echo "$*" >&2; exit 2; }
 load_config() {
@@ -33,6 +33,16 @@ load_config() {
 }
 # shellcheck source=lib/secrets.sh
 source "$root/lib/secrets.sh"
+paused() {
+    local until; [[ -e $state/paused ]] || return 1
+    until=$(< "$state/paused"); (( until == 0 || until > $(date +%s) )) && return 0
+    rm -f "$state/paused"; return 1
+}
+problem_ids() {  # of the checks in current-checks: 8 hex digits each, joined by dots
+    local c out=
+    while IFS= read -r c; do out+=.$(sha256sum <<< "$c" | cut -c1-8); done < "$state/current-checks"
+    echo "${out#.}"
+}
 need_ssh_key() {
     [[ -r $SSH_KEY ]] && return
     load_secrets "$SECRETS" || return 1

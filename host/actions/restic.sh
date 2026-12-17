@@ -1,4 +1,4 @@
-#: restic-unlock | remove stale locks from the backup repository
+#+: restic-unlock | remove stale locks from the backup repository
 # host.conf: RESTIC_SECRETS (a sops env file with RESTIC_REPOSITORY, RESTIC_PASSWORD, ...), RESTIC_UNIT
 # shellcheck shell=bash disable=SC2154
 action_restic_unlock() {

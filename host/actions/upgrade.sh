@@ -1,4 +1,4 @@
-#: upgrade <component> [version] | back up, upgrade, wait for health, roll back if unhealthy
+#+: upgrade <component> [version] | back up, upgrade, wait for health, roll back if unhealthy
 #: job <component> | state of that upgrade (running, ok, failed, rolled-back) and its last log lines
 # Components are the recipes in /etc/fixus/upgrades.d/. Needs passwordless sudo.
 # shellcheck shell=bash disable=SC2154
