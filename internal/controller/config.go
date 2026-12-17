@@ -38,7 +38,7 @@ type Config struct {
 	KnownHosts   string `toml:"known_hosts"`
 	Hosts        map[string]string
 	KnownFixes   map[string]string `toml:"known_fixes"`
-	Env          map[string]string // for your own monitor and notifier
+	Env          map[string]string // for your own monitor, notifier and heartbeat
 	Claude       struct {
 		Model     string
 		MaxTurns  int           `toml:"max_turns"`

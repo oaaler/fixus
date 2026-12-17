@@ -59,7 +59,12 @@ func (c *Controller) metrics() { complain("metrics", c.shared(c.writeMetrics)) }
 
 func (c *Controller) heartbeat(args ...string) {
 	if c.Heartbeat != "" {
-		complain("heartbeat", exec.Command(c.Heartbeat, args...).Run())
+		cmd := exec.Command(c.Heartbeat, args...)
+		cmd.Env, cmd.Stderr = os.Environ(), os.Stderr
+		for k, v := range c.Env {
+			cmd.Env = append(cmd.Env, k+"="+v)
+		}
+		complain("heartbeat", cmd.Run())
 	}
 }
 func (c *Controller) tell(title, message string) { complain("notification", c.notify(title, message)) }

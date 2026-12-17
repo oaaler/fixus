@@ -42,4 +42,4 @@ home = "local"
 # for = "home"
 # after = "20m"
 
-[env]                                      # for your own monitor and notifier
+[env]                                      # for your own monitor, notifier and heartbeat

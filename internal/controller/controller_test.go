@@ -154,3 +154,14 @@ func TestDocs(t *testing.T) {
 		t.Errorf("only %d blocks found", blocks)
 	}
 }
+
+func TestHeartbeatGetsEnv(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(dir+"/beat", []byte("#!/bin/sh\necho \"$1 $WHERE\" > "+dir+"/out\n"), 0o755)
+	c := &Controller{}
+	c.Heartbeat, c.Env = dir+"/beat", map[string]string{"WHERE": "there"}
+	c.heartbeat("true")
+	if b, _ := os.ReadFile(dir + "/out"); string(b) != "true there\n" {
+		t.Errorf("got %q", b)
+	}
+}
