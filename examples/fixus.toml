@@ -34,6 +34,7 @@ home = "local"                             # from a container: "unix:/host/host.
 # time_limit = "75m"                       # per run
 # retry_after = "1h"
 # slow_retry_after = "24h"                 # after "needs you", and for slow_checks
+# waiting_retry_after = "7d"               # after "needs you", while the check still reads the same (numbers ignored)
 
 [metrics]
 # file = "metrics.prom"                    # default: in ~/.local/state/fixus/

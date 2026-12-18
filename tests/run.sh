@@ -166,7 +166,8 @@ age 4000 attempts; loop; ok "again after an hour" "$(runs)" 2
 ok "but no second restart for the same problem" "$(restarts)" 1
 echo "needs_human" > "$T/verdict"; age 4000 attempts; loop; ok "needs you" "$(runs)" 3
 age 4000 attempts; loop; ok "then quiet for a day" "$(runs)" 3
-age 90000 attempts; echo fixed > "$T/verdict"; age 90000 host/restarts; loop; ok "next day" "$(runs)" 4
+age 90000 attempts; loop; ok "still the same text: quiet for days" "$(runs)" 3
+printf 'Apps / App: connection refused\nApps / Other: IGNORE_ME\n' > "$T/failing"; age 4000 attempts; echo fixed > "$T/verdict"; age 90000 host/restarts; loop; ok "it says something else: tried at once" "$(runs)" 4
 ok "fixed clears the restart limit" "$(wc -l < "$S/host/restarts")" 0
 has "wishes are counted" "$("$F" needs)" "4x app-settings"
 age 4000 attempts; echo needs_human > "$T/verdict"; age 90000 attempts; loop > /dev/null
@@ -178,7 +179,7 @@ has "metrics: host" "$p" 'fixus_host_up{host="home"} 1'
 has "metrics: wishes" "$p" 'fixus_access_wanted{slug="app-settings",what="read the app settings",why="shows the wrong host"} 5'
 has "metrics: refused action" "$p" 'fixus_actions_total{host="home",action="restart",outcome="refused"} 2'
 has "history" "$("$F" history 1)" "needs_human  Apps / App"
-echo fixed > "$T/verdict"; : > "$T/silent"; age 90000 attempts; loop >/dev/null; has "no result is reported" "$(< "$T/notified")" "fixus: failed"
+echo fixed > "$T/verdict"; : > "$T/silent"; age 700000 attempts; loop >/dev/null; has "no result is reported" "$(< "$T/notified")" "fixus: failed"
 has "the agent can't reset its limits" "$(FIXUS_INSIDE_RUN=1 "$F" home run-fixed 2>&1)" "refused"
 has "the agent can't use the helpers" "$(FIXUS_INSIDE_RUN=1 "$F" __host uctl restart app 2>&1)" "refused"
 has "or read secrets" "$(FIXUS_INSIDE_RUN=1 "$F" __secrets "$C/secrets.env" 2>&1)" "refused"
@@ -198,7 +199,7 @@ echo "It was the app."; echo "RESULT: needs_human - look at the app"
 X
 chmod +x "$C/my-agent"; rm -f "$T/silent"; printf 'MY_KEY=k3y\nOTHER=n0\n' > "$T/agent.env"
 own=('limits.runs_per_hour = 99' 'plain_secrets = true' "secrets = \"$T/agent.env\"" 'agent = "my-agent"' 'agent_secrets = ["MY_KEY"]' 'env.WHERE = "there"')
-loopconf "${own[@]}"; n=$(runs); age 90000 attempts; loop > /dev/null
+loopconf "${own[@]}"; n=$(runs); age 700000 attempts; loop > /dev/null
 ok "another agent instead of the agent" "$(runs)" "$n"
 has "its report is read" "$(tail -n 1 "$S/history.jsonl")" '"result":"needs_human"'
 has "with what it used" "$(tail -n 1 "$S/history.jsonl")" '"actions":[{"host":"home","action":"status","refused":false},{"host":"home","action":"restart","refused":true}]'
@@ -224,7 +225,7 @@ class H(http.server.BaseHTTPRequestHandler):
 s = http.server.HTTPServer(("127.0.0.1", 0), H); print(s.server_port, flush=True); s.serve_forever()
 X
 exec 6< <(exec python3 "$T/model.py" "$T"); model=$!; read -r port <&6
-loopconf 'limits.runs_per_hour = 99' "agent = \"$repo/examples/agents/openai.py\"" "env.AGENT_URL = \"http://127.0.0.1:$port/v1\"" 'env.AGENT_MODEL = "m"'; age 90000 attempts; loop > /dev/null
+loopconf 'limits.runs_per_hour = 99' "agent = \"$repo/examples/agents/openai.py\"" "env.AGENT_URL = \"http://127.0.0.1:$port/v1\"" 'env.AGENT_MODEL = "m"'; age 700000 attempts; loop > /dev/null
 has "the example agent" "$(tail -n 1 "$S/history.jsonl")" '"summary":"by a model"'
 has "answers every call" "$(cat "$S"/runs/*.log)" "answers: 3"
 ok "and has no shell" "$(ls "$T/pwned" 2>/dev/null)" ""
@@ -256,7 +257,7 @@ ok "known fix didn't help: the agent" "$(runs)" $((n + 1))
 has "told so" "$(< "$T/prompt")" "already tried, didn't help: fixus home start app"
 loopconf 'limits.runs_per_hour = 2' "${known[@]}"; age 4000 attempts; n=$(runs); loop > /dev/null
 ok "run limit" "$(runs)" "$n"; has "says so" "$(< "$T/notified")" "2 runs in the last hour"
-loopconf 'watch = true' "${known[@]}"; age 90000 attempts; : > "$CALLS"; loop > /dev/null
+loopconf 'watch = true' "${known[@]}"; age 700000 attempts; : > "$CALLS"; loop > /dev/null
 hasnt "watch: no known fix" "$(< "$CALLS")" "start app"; ok "but the agent looks" "$(runs)" 1
 has "watch: nobody changes anything" "$("$F" home restart app 2>&1)" "only watches"
 has "reading is fine" "$("$F" home units 2>&1)" "tunnel"

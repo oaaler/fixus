@@ -14,6 +14,10 @@ restart_every = "24h"    # one restart per unit and problem, until it is fixed
 calls_per_minute = 60    # what comes in over a socket or SSH; a run needs about 15
 ```
 
+A check that ended in `needs_human` is not tried again while it still reads the same (numbers don't count): the
+wait is `waiting_retry_after` in `fixus.toml`, 7 days by default. If its text changes, it is tried at the normal pace
+(`retry_after`), and when it turns green the wait is forgotten.
+
 **Logs.** Over a socket or SSH, `logs` and `logs-grep` work only for the units the host may touch (see `units`),
 plus `log_units = ["name", ...]`. `logs_any = true` brings back the log of any service. On the machine itself you
 can always read everything.

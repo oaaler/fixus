@@ -54,6 +54,7 @@ type Config struct {
 		Parallel       int
 		RetryAfter     conf.Duration `toml:"retry_after"`
 		SlowRetryAfter conf.Duration `toml:"slow_retry_after"`
+		WaitRetryAfter conf.Duration `toml:"waiting_retry_after"`
 		TimeLimit      conf.Duration `toml:"time_limit"`
 	}
 	Metrics struct{ File, OTLP string }
@@ -94,7 +95,7 @@ func open() (*Controller, error) {
 	c.SlowChecks = conf.MustRegexp("^Updates / ")
 	c.Agent, c.Claude.Model, c.Claude.MaxTurns, c.Limits.TimeLimit.Duration = "claude", "sonnet", 80, 75*time.Minute
 	c.Limits.RunsPerHour, c.Limits.Parallel = 6, 2
-	c.Limits.RetryAfter.Duration, c.Limits.SlowRetryAfter.Duration = time.Hour, 24*time.Hour
+	c.Limits.RetryAfter.Duration, c.Limits.SlowRetryAfter.Duration, c.Limits.WaitRetryAfter.Duration = time.Hour, 24*time.Hour, 7*24*time.Hour
 	c.Metrics.File = filepath.Join(c.state, "metrics.prom")
 	name, _ := os.Hostname()
 	c.Standby.Name, _, _ = strings.Cut(name, ".")

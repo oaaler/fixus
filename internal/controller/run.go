@@ -234,6 +234,12 @@ func (r *round) run() (string, error) {
 	for _, d := range busy {
 		working = append(working, sys.Lines(filepath.Join(d, "checks"))...)
 	}
+	seen := map[string]string{} // what a check that needs a person said at the time, without numbers
+	for _, l := range sys.Lines(r.file("needs-you-seen")) {
+		if name, f, ok := strings.Cut(l, "\t"); ok {
+			seen[name] = f
+		}
+	}
 	tried := map[string]int64{}
 	for _, l := range sys.Lines(r.file("attempts")) {
 		if t, name, ok := strings.Cut(l, "\t"); ok {
@@ -247,6 +253,17 @@ func (r *round) run() (string, error) {
 			wait := r.Limits.RetryAfter
 			if r.SlowChecks.Match(name) || slices.Contains(waiting, name) {
 				wait = r.Limits.SlowRetryAfter
+			}
+			// A check that needs a person and still says the same is not worth another run for a week; once
+			// it says something else it is tried again at the normal pace.
+			if slices.Contains(waiting, name) && seen[name] != "" {
+				if seen[name] == fingerprint(line) {
+					if r.Limits.WaitRetryAfter.Duration > wait.Duration {
+						wait = r.Limits.WaitRetryAfter
+					}
+				} else if !r.SlowChecks.Match(name) {
+					wait = r.Limits.RetryAfter
+				}
 			}
 			if !slices.Contains(before, name) || slices.Contains(working, name) || r.now.Sub(time.Unix(tried[name], 0)) < wait.Duration {
 				continue
@@ -264,7 +281,12 @@ func (r *round) run() (string, error) {
 		complain("state", r.shared(func() error {
 			// Green again: forget its "needs you", so a new failure is tried right away.
 			still := slices.DeleteFunc(sys.Lines(r.file("needs-you")), func(n string) bool { return !slices.Contains(current, n) })
-			return errors.Join(sys.Write(r.file("prev"), sys.Join(current), 0o600), sys.Write(r.file("needs-you"), sys.Join(still), 0o600))
+			stillSeen := slices.DeleteFunc(sys.Lines(r.file("needs-you-seen")), func(l string) bool {
+				name, _, _ := strings.Cut(l, "\t")
+				return !slices.Contains(current, name)
+			})
+			return errors.Join(sys.Write(r.file("prev"), sys.Join(current), 0o600), sys.Write(r.file("needs-you"), sys.Join(still), 0o600),
+				sys.Write(r.file("needs-you-seen"), sys.Join(stillSeen), 0o600))
 		}))
 	}
 	if len(todo) == 0 {
@@ -319,6 +341,11 @@ func (r *round) run() (string, error) {
 }
 
 func checkOf(line string) string { name, _, _ := strings.Cut(line, ": "); return name }
+
+var digits = regexp.MustCompile(`[0-9]+`)
+
+// fingerprint is a failing line without its numbers, so that a changing time or count doesn't make it look new.
+func fingerprint(line string) string { return digits.ReplaceAllString(line, "#") }
 
 // ---- known fixes: "known" has <state> <check> <command>; "wait" until the next round shows if it helped ----
 
@@ -487,10 +514,19 @@ func (c *Controller) work(work string) error {
 	if real {
 		complain("state", c.shared(func() error {
 			l := slices.DeleteFunc(sys.Lines(c.file("needs-you")), func(n string) bool { return slices.Contains(checks, n) })
+			seen := slices.DeleteFunc(sys.Lines(c.file("needs-you-seen")), func(l string) bool {
+				name, _, _ := strings.Cut(l, "\t")
+				return slices.Contains(checks, name)
+			})
 			if result == "needs_human" {
 				l = append(l, checks...)
+				for _, line := range sys.Lines(filepath.Join(work, "failing")) {
+					if name := checkOf(line); slices.Contains(checks, name) {
+						seen = append(seen, name+"\t"+fingerprint(line))
+					}
+				}
 			}
-			return sys.Write(c.file("needs-you"), sys.Join(l), 0o600)
+			return errors.Join(sys.Write(c.file("needs-you"), sys.Join(l), 0o600), sys.Write(c.file("needs-you-seen"), sys.Join(seen), 0o600))
 		}))
 	}
 	keep(result, summary)
