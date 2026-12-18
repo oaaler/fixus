@@ -79,6 +79,7 @@ var groups = map[string][]action{
 		reads("arr-health <app>", "problems the app reports about itself (Sonarr, Radarr, Prowlarr, ...)", arrHealth),
 		changes("arr-recheck <app>", "make the app test itself again (Prowlarr: all indexers too)", arrRecheck),
 	},
+	"shell":  {changes("sh '<command>'", "any command, as the account that runs fixctl; 2 minutes at most", shell)},
 	"restic": {changes("restic-unlock", "remove stale locks from the backup repository", resticUnlock)},
 	"upgrade": {
 		changes("upgrade <component> [version]", "back up, upgrade, wait for health, roll back if unhealthy", startUpgrade),

@@ -36,7 +36,7 @@ func (h *Host) guard(do func() error) (err error) {
 		if err != nil {
 			what = "refused or failed"
 		}
-		lines := append(sys.Lines(h.file("audit")), fmt.Sprintf("%d\t%s\t%s\t%s", time.Now().Unix(), who, what, strings.Join(h.args, " ")))
+		lines := append(sys.Lines(h.file("audit")), fmt.Sprintf("%d\t%s\t%s\t%s", time.Now().Unix(), who, what, oneLine(strings.Join(h.args, " "))))
 		if e := sys.Write(h.file("audit"), sys.Join(sys.Last(lines, 1000)), 0o600); e != nil {
 			err = errors.Join(err, fmt.Errorf("the change can't be logged: %w", e))
 		}
@@ -61,6 +61,9 @@ func (h *Host) mayChange() error {
 	case "watch":
 		return refuse("this host is in watch mode, so nothing was done. Report needs_human with the command you would have run.")
 	case "ask":
+		if h.args[0] == shellName {
+			return refuse("shell commands can't be approved in ask mode. Report needs_human with the command.")
+		}
 		return h.ask()
 	default:
 		return refuse("host.toml: mode must be act, ask or watch")

@@ -218,11 +218,13 @@ func run(args []string, remote, outside bool, out, errOut io.Writer) error {
 	if outside && len(h.problems) == 0 {
 		h.problems = []string{"00000000"} // no failing check was named
 	}
+	// A shell command is one argument with any text in it; everything else is a few plain words.
+	free := len(args) == 2 && args[0] == shellName && len(args[1]) <= shellMax && slices.Contains(h.Actions, "shell")
 	if len(args) > 3 {
 		return refuse("too many arguments")
 	}
-	for _, a := range args {
-		if !word.MatchString(a) {
+	for i, a := range args {
+		if !(free && i == 1) && !word.MatchString(a) {
 			return refuse("bad argument '%s'", a)
 		}
 	}

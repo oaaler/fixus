@@ -30,6 +30,11 @@ are filtered for things that look like credentials.
 socket always counts as the agent, so even a controller that was taken over stays within these limits. Only on the
 machine itself does a host believe that you are you.
 
+**A shell, if you switch it on.** `actions = ["shell"]` in `host.toml` adds `sh '<command>'`: any command, as the
+account that runs `fixctl`. That gives up the protection above on that host. A log line that fools the agent can then do
+whatever the account can, and read whatever it can read. It is off by default, obeys `mode` and the limits, and every
+command goes to the journal and the audit log (the account can change the audit log, not the journal).
+
 What's left:
 
 - The log filter is a pattern. It can miss an unusual secret, and logs are sent to the company behind the model.
