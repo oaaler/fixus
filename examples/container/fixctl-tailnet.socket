@@ -1,0 +1,14 @@
+# ~/.config/systemd/user/fixctl-tailnet.socket (or /etc/systemd/system/): fixctl on the tailnet address of this machine.
+# Use fixctl@.service from here too, and set the address and port. A node needs the tag of [tailnet] in host.toml.
+[Unit]
+Description=fixctl on the tailnet
+After=tailscaled.service
+
+[Socket]
+ListenStream=100.81.200.31:7022
+FreeBind=yes
+Accept=yes
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target

@@ -2,11 +2,13 @@
 package controller
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,6 +57,13 @@ type Config struct {
 		TimeLimit      conf.Duration `toml:"time_limit"`
 	}
 	Metrics struct{ File, OTLP string }
+	// This program as a node of your tailnet, from inside a container: see docs/tailnet.md.
+	Tailnet struct {
+		Up       bool   // start tailscaled here and join
+		Hostname string // its name on the tailnet; default: this host's name
+		Tag      string // the tag the node is joined with, from your ACL; default tag:fixus
+		Socks5   string // where it offers its proxy; default 127.0.0.1:1055
+	}
 	Standby struct {
 		Name   string
 		BeatTo []string `toml:"beat_to"`
@@ -90,8 +99,12 @@ func open() (*Controller, error) {
 	name, _ := os.Hostname()
 	c.Standby.Name, _, _ = strings.Cut(name, ".")
 	c.Standby.After.Duration = 20 * time.Minute
+	c.Tailnet.Tag, c.Tailnet.Socks5 = "tag:fixus", "127.0.0.1:1055"
 	if err := conf.Load(file, &c.Config); err != nil {
 		return nil, err
+	}
+	if c.Tailnet.Up {
+		sys.Socks5 = c.Tailnet.Socks5
 	}
 	for _, p := range []*string{&c.Secrets, &c.Runbook, &c.Notes, &c.KnownHosts, &c.SSHKey, &c.Heartbeat, &c.Metrics.File} {
 		*p = conf.Path(c.dir, *p)
@@ -241,6 +254,13 @@ func (c *Controller) on(h, inside string, out, errOut io.Writer, args ...string)
 	}
 	if dest == "local" {
 		return host.Run(args, out, errOut)
+	}
+	if addr, ok := strings.CutPrefix(dest, "tailnet:"); ok { // tailnet:<name or address>:<port>
+		return wire.CallVia(func() (net.Conn, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			return sys.DialTailnet(ctx, addr)
+		}, args, out, errOut)
 	}
 	port := "22"
 	if i := strings.LastIndexByte(dest, ':'); i > 0 {

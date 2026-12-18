@@ -23,7 +23,12 @@ type request struct{ Args []string }
 
 // Call returns the exit code of the command, or 255 when the other side can't be reached.
 func Call(path string, args []string, out, errOut io.Writer) int {
-	c, err := net.DialTimeout("unix", path, 10*time.Second)
+	return CallVia(func() (net.Conn, error) { return net.DialTimeout("unix", path, 10*time.Second) }, args, out, errOut)
+}
+
+// CallVia is Call over any connection, such as one through the tailnet.
+func CallVia(dial func() (net.Conn, error), args []string, out, errOut io.Writer) int {
+	c, err := dial()
 	if err != nil {
 		fmt.Fprintln(errOut, "can't reach fixus:", err)
 		return lost

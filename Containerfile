@@ -11,6 +11,9 @@ COPY assets assets
 COPY internal internal
 RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -trimpath -tags timetzdata -ldflags "-s -w" -o /fixus .
 
+# The tailnet client, for [tailnet] up = true in fixus.toml: see docs/tailnet.md. Pinned like Claude Code is.
+FROM docker.io/tailscale/tailscale:v1.106.6 AS tailscale
+
 # Only what is needed, without a package manager.
 FROM docker.io/library/alpine:3.23 AS files
 RUN apk add -q --root /out --initdb --no-cache --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories \
@@ -21,6 +24,7 @@ RUN apk add -q --root /out --initdb --no-cache --keys-dir /etc/apk/keys --reposi
     && printf 'root:x:0:0:root:/root:/bin/sh\nagent:x:1000:1000:agent:/tmp:/bin/bash\n' > /out/etc/passwd \
     && printf 'root:x:0:\nagent:x:1000:\n' > /out/etc/group
 COPY --from=build /fixus /out/usr/bin/fixus
+COPY --from=tailscale /usr/local/bin/tailscaled /usr/local/bin/tailscale /out/usr/bin/
 
 FROM docker.io/library/alpine:3.23 AS get-claude
 ARG CLAUDE_VERSION=2.1.351

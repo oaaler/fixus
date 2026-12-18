@@ -31,6 +31,11 @@ func Serve(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	stopTailnet, err := StartTailnet(ctx)
+	if err != nil {
+		return err
+	}
+	defer stopTailnet()
 	fmt.Printf("a round every %s\n", every)
 	var rounds sync.WaitGroup
 	for tick := time.NewTicker(every); ; {

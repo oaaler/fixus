@@ -58,12 +58,18 @@ func run(name string, args []string) int {
 			if err != nil {
 				return report(err)
 			}
-			peer, err := wire.PeerOf(c)
-			if err != nil {
-				return report(err)
+			var allowed func() error // who is on the other end, asked of the kernel or of the tailnet
+			if tcp, ok := c.(*net.TCPConn); ok {
+				allowed = func() error { return host.CheckTailnet(strict, tcp.RemoteAddr().String()) }
+			} else {
+				peer, err := wire.PeerOf(c)
+				if err != nil {
+					return report(err)
+				}
+				allowed = func() error { return host.CheckCaller(strict, peer.PID, peer.UID) }
 			}
 			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int {
-				if err := host.CheckCaller(strict, peer.PID, peer.UID); err != nil {
+				if err := allowed(); err != nil {
 					fmt.Fprintln(errOut, err)
 					return 2
 				}

@@ -38,6 +38,11 @@ service_user = ""                # when another user owns the services
 # [aliases]                      # when the monitoring calls it something else
 # nightly-job = "backup"
 
+# Who may call over the tailnet (the host listens on its tailnet address): see docs/tailnet.md
+# [tailnet]
+# tag = "tag:fixus"
+# nodes = ["fixus-zingol", "fixus-vps"]
+
 # Who may use the socket, checked by the kernel: see docs/container.md
 # [socket]
 # unit = "fixus.service"         # the caller must belong to this systemd unit

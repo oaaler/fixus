@@ -36,7 +36,12 @@ type Config struct {
 	LogWithSudo bool     `toml:"log_with_sudo"`
 	LogsAny     bool     `toml:"logs_any"`  // may the agent read the log of any service, not only those it may touch?
 	LogUnits    []string `toml:"log_units"` // more units it may read the log of
-	Socket      struct { // who may call the socket: see caller.go
+	Tailnet     struct { // who may call over the tailnet: see tailnet.go
+		Tag    string   // the node must have this tag, such as tag:fixus
+		Nodes  []string // and, if given, one of these names
+		Socket string   // tailscaled's local API, when it isn't at the usual place
+	}
+	Socket struct { // who may call the socket: see caller.go
 		Unit string // the systemd unit the caller belongs to, such as fixus.service
 		User string // the account it runs as, when that isn't this one
 	}

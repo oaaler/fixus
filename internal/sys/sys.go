@@ -132,7 +132,7 @@ func request(method, url string, headers map[string]string, body string, timeout
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := (&http.Client{Transport: &http.Transport{Proxy: proxyFor}}).Do(req)
 	if err != nil {
 		return 0, nil, err
 	}

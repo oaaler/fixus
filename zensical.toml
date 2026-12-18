@@ -15,6 +15,7 @@ nav = [
   { "Modes and limits" = "limits.md" },
   { "More machines" = "remote-host.md" },
   { "In a container" = "container.md" },
+  { "On your tailnet" = "tailnet.md" },
   { "Secrets" = "secrets.md" },
   { "Extending" = "extending.md" },
   { "Dashboard and metrics" = "metrics.md" },
