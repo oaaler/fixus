@@ -4,7 +4,7 @@
 fixus host add vps me@vps.example.com      # or user@host:port, or a name from your SSH config
 ```
 
-It logs in with your own SSH access, installs the same program there as `fixus-host` (owned by root; sudo asks
+It logs in with your own SSH access, installs the same program there as `fixctl` (owned by root; sudo asks
 for your password), makes a key that can run only that, adds it to `authorized_keys`, saves the private key in
 your encrypted secrets file, and tries it. The host starts in watch mode. Nothing else is needed there.
 
@@ -26,7 +26,7 @@ svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block nginx.service
 svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=fixus-reboot --collect --quiet --on-active=60 systemctl reboot
 svc-fixus ALL=(root) NOPASSWD: /usr/bin/timeout 90 du -x -B1 --max-depth=2 /
 svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemctl reset-failed fixus-upgrade-app
-svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=fixus-upgrade-app --collect --quiet /usr/local/lib/fixus/fixus __upgrade app *
+svc-fixus ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=fixus-upgrade-app --collect --quiet /usr/local/lib/fixctl/fixctl __upgrade app *
 ```
 
 The first line is for `service_user = "apps"`, the owner of your containers. Then the two lines per system unit, the
@@ -86,7 +86,7 @@ rm fixus-key
 **On the remote host**, add one line to `~/.ssh/authorized_keys` of the account it logs in to:
 
 ```
-restrict,command="/usr/local/sbin/fixus-host" ssh-ed25519 AAAA... fixus
+restrict,command="/usr/local/sbin/fixctl" ssh-ed25519 AAAA... fixus
 ```
 
 **On the controller**, add the host to `fixus.toml`. Connect once with your normal key first, so its host key

@@ -38,18 +38,18 @@ home = "unix:/host/host.sock"
 
 ```sh
 systemctl --user daemon-reload
-systemctl --user enable --now fixus-host.socket
+systemctl --user enable --now fixctl.socket
 systemctl --user start fixus
 podman exec fixus fixus doctor
 ```
 
 Only your own user can open the socket. What comes through it counts as the agent, so the limits always apply and
-nothing can be approved through it: see [Modes and limits](limits.md). For that, link the program as `fixus-host`
+nothing can be approved through it: see [Modes and limits](limits.md). For that, link the program as `fixctl`
 and use it outside the container.
 
 On a server you may want the rules in `/etc/fixus`, owned by root, as `fixus host add` makes them. Use system units
 in `/etc/systemd/system` then: in the socket, `SocketUser=` is the account that runs the container; in the service,
-`User=` is the one that does the work, and `ExecStart=/usr/local/lib/fixus/fixus __answer --root` refuses rules that aren't root's.
+`User=` is the one that does the work, and `ExecStart=/usr/local/lib/fixctl/fixctl __answer --root` refuses rules that aren't root's.
 
 Two containers on two machines work as a pair: see [A standby](remote-host.md#a-standby). Set `HostName=` in the
 container, since the default name changes.

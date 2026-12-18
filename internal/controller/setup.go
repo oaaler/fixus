@@ -213,7 +213,7 @@ func addHost(name, dest string) error {
 	if err != nil {
 		return fmt.Errorf("can't log in: %w", err)
 	}
-	fmt.Println("2. Installing fixus-host there, owned by root (sudo may ask for your password)")
+	fmt.Println("2. Installing fixctl there, owned by root (sudo may ask for your password)")
 	program, err := programFor(machines[strings.TrimSpace(string(b))])
 	if err != nil {
 		return err
@@ -236,7 +236,7 @@ func addHost(name, dest string) error {
 		return nil
 	}
 
-	fmt.Println("3. Making a key that can run only fixus-host")
+	fmt.Println("3. Making a key that can run only fixctl")
 	tmpKey, err := os.MkdirTemp(c.runtime, "key-")
 	if err != nil {
 		return err
@@ -256,7 +256,7 @@ func addHost(name, dest string) error {
 	os.Remove(c.keyFile(name))
 	// Only adds a line. The first echo is for a file that doesn't end with a newline.
 	s = ssh(m[1], `umask 077; mkdir -p ~/.ssh; f=~/.ssh/authorized_keys; [ ! -s $f ] || [ -z "$(tail -c1 $f)" ] || echo >> $f; cat >> $f`)
-	s.Stdin = strings.NewReader(`restrict,command="/usr/local/sbin/fixus-host" ` + string(public))
+	s.Stdin = strings.NewReader(`restrict,command="/usr/local/sbin/fixctl" ` + string(public))
 	if err := s.Run(); err != nil {
 		return fmt.Errorf("adding the key failed: %w", err)
 	}

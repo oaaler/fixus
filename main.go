@@ -29,8 +29,10 @@ func run(name string, args []string) int {
 		return wire.Call(socket, args, os.Stdout, os.Stderr)
 	}
 	switch name {
-	case "fixus-host": // the forced command of the SSH key
-		return host.Main(args)
+	case "fixctl", "fixus-host": // the forced command of the SSH key; fixus-host is the old name, kept so keys installed before the rename work
+		if len(args) == 0 || !strings.HasPrefix(args[0], "__") && args[0] != "install-host" {
+			return host.Main(args)
+		}
 	case "fixus-edit": // the editor that sops starts
 		if len(args) != 1 {
 			return 2

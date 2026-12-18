@@ -10,10 +10,10 @@ mkdir -p "$T"/{config,host,socket,state}; chmod 700 "$T"/{socket,state}; failed=
 has() { if grep -qF -- "$2" <<< "$out"; then echo "ok    $1"; else failed=1; printf 'FAIL  %s: no "%s"\n' "$1" "$2"; fi; }
 hasnt() { if grep -qF -- "$2" <<< "$out"; then failed=1; printf 'FAIL  %s: "%s"\n' "$1" "$2"; else echo "ok    $1"; fi; }
 
-# The host: real fixus on a socket, as in examples/container/
-podman create --name "fixus-copy-$$" "$image" > /dev/null; podman cp "fixus-copy-$$:/usr/bin/fixus" "$T/fixus"; podman rm -f "fixus-copy-$$" > /dev/null
+# The host: real fixctl on a socket, as in examples/container/
+podman create --name "fixus-copy-$$" "$image" > /dev/null; podman cp "fixus-copy-$$:/usr/bin/fixus" "$T/fixctl"; podman rm -f "fixus-copy-$$" > /dev/null
 printf 'mode = "act"\nquadlets = false\nuser_units = ["fixus-no-such-unit"]\n' > "$T/host/host.toml"
-FIXUS_CONFIG_DIR=$T/host XDG_STATE_HOME=$T/host systemd-socket-activate -l "$T/socket/host.sock" -a --inetd -E FIXUS_CONFIG_DIR -E XDG_STATE_HOME -E HOME -E XDG_RUNTIME_DIR "$T/fixus" __answer 2> /dev/null &
+FIXUS_CONFIG_DIR=$T/host XDG_STATE_HOME=$T/host systemd-socket-activate -l "$T/socket/host.sock" -a --inetd -E FIXUS_CONFIG_DIR -E XDG_STATE_HOME -E HOME -E XDG_RUNTIME_DIR "$T/fixctl" __answer 2> /dev/null &
 server=$!
 printf 'PUSHOVER_APP_TOKEN=topsecret1\nFOR_AGENT=given1\n' > "$T/secrets.env"; chmod 600 "$T/secrets.env"
 : > "$T/config/runbook.md"; : > "$T/config/notes.md"

@@ -477,7 +477,7 @@ func Install() error {
 	if err != nil {
 		return err
 	}
-	const lib, link = "/usr/local/lib/fixus", "/usr/local/sbin/fixus-host"
+	const lib, link = "/usr/local/lib/fixctl", "/usr/local/sbin/fixctl"
 	b, err := os.ReadFile(self)
 	if err == nil {
 		err = os.MkdirAll(lib, 0o755)
@@ -488,13 +488,18 @@ func Install() error {
 		}
 	}
 	if err == nil {
-		err = sys.Write(lib+"/fixus", string(b), 0o755)
+		err = sys.Write(lib+"/fixctl", string(b), 0o755)
 	}
 	if err != nil {
 		return err
 	}
 	os.Remove(link)
-	if err := os.Symlink(lib+"/fixus", link); err != nil {
+	if err := os.Symlink(lib+"/fixctl", link); err != nil {
+		return err
+	}
+	// Keys made before the rename run /usr/local/sbin/fixus-host; keep them working.
+	os.Remove("/usr/local/sbin/fixus-host")
+	if err := os.Symlink(lib+"/fixctl", "/usr/local/sbin/fixus-host"); err != nil {
 		return err
 	}
 	return WriteConfig(etcDir, os.Getenv("SUDO_USER"))
@@ -517,7 +522,7 @@ func WriteConfig(dir, owner string) error {
 	return sys.Write(filepath.Join(dir, "host.toml"), text, 0o644)
 }
 
-// Main is fixus-host: the forced command of the SSH key, or a person who is logged in here.
+// Main is fixctl: the forced command of the SSH key, or a person who is logged in here.
 func Main(args []string) int {
 	command, remote := os.LookupEnv("SSH_ORIGINAL_COMMAND")
 	if remote {

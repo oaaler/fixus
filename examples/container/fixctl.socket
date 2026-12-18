@@ -1,0 +1,13 @@
+# ~/.config/systemd/user/fixctl.socket: all that the container reaches on this machine
+[Unit]
+Description=fixctl: the actions the fixus container may ask for
+
+[Socket]
+ListenStream=%t/fixctl/host.sock
+DirectoryMode=0700
+SocketMode=0600
+Accept=yes
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target

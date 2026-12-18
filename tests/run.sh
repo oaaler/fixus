@@ -19,9 +19,9 @@ hasnt() { if [[ $2 != *"$3"* ]]; then pass=$((pass + 1)); else failed=$((failed 
 
 if [[ -n ${FIXUS_TEST_BIN:-} ]]; then cp "$FIXUS_TEST_BIN" "$T/fixus"
 else (cd "$repo" && HOME=$real_home XDG_CONFIG_HOME='' CGO_ENABLED=0 go build -tags fixustest -o "$T/fixus" .) || exit 1; fi
-ln -s "$T/fixus" "$T/bin/fixus-host"; F=$T/fixus
+ln -s "$T/fixus" "$T/bin/fixctl"; F=$T/fixus
 export FIXUS_TEST_ETC=$T/etc FIXUS_TEST_LOG=$T/log
-act() { "$T/bin/fixus-host" "$@" 2>&1; }
+act() { "$T/bin/fixctl" "$@" 2>&1; }
 
 # hostconf <line>...: the config of this host; the lines replace settings with the same name
 hostconf() {

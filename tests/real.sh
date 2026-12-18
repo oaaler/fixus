@@ -40,7 +40,7 @@ has "the key is encrypted on disk" "$(grep FIXUS_SSH_KEY_VPS_B64 ~/.config/fixus
 rm -f "$XDG_RUNTIME_DIR"/fixus/*.key; has "and is read back" "$(fixus vps help)" "mode: watch"
 conf() { printf '%s\n' 'engine = "docker"' "service_user = \"$(id -un)\"" "$@" | sudo tee /etc/fixus/host.toml > /dev/null; }
 has "host add again updates" "$(fixus host add vps "$(id -un)@127.0.0.1" < /dev/null 2>&1)" "up to date"
-has "with one key" "$(grep -c fixus-host ~/.ssh/authorized_keys)" 1
+has "with one key" "$(grep -c fixctl ~/.ssh/authorized_keys)" 1
 
 echo "== a broken service"
 asrun() { mkdir -p "$W.run"; echo "Demo / Web" > "$W.run/checks"; FIXUS_INSIDE_RUN=$W.run fixus "$@" 2>&1; }
@@ -49,7 +49,7 @@ has "status says why" "$(asrun vps status web)" "exited"
 has "watch mode" "$(asrun vps start web)" "watch mode"
 conf 'mode = "ask"'; has "ask mode" "$(asrun vps start web)" "approve 1"
 has "not over SSH" "$(fixus vps approve 1 2>&1)" "logged in on this machine"
-has "approve there" "$(/usr/local/sbin/fixus-host approve 1 2>&1)" "start of web requested"
+has "approve there" "$(/usr/local/sbin/fixctl approve 1 2>&1)" "start of web requested"
 until_has "web is back" 200 curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8099
 conf 'mode = "act"'; before=$(docker inspect -f '{{.State.StartedAt}}' demo-web-1)
 has "restart" "$(asrun vps restart web)" "requested"

@@ -3,7 +3,7 @@
 fixus has two parts, in one program:
 
 - **The controller** (`fixus`) asks your monitoring what fails, starts the agent and sends you the message. You need one.
-- **The host part** (`fixus-host`) is on every machine that fixus may fix. It decides what is allowed there, and does it.
+- **The host part** (`fixctl`) is on every machine that fixus may fix. It is the same program under another name, so the container is `fixus` and the machines have `fixctl`. It decides what is allowed there, and does it.
 
 The agent sits between them. It can ask for an action, but the host part says yes or no.
 
@@ -38,11 +38,11 @@ Here the main controller runs at home and a [standby](remote-host.md#a-standby) 
 flowchart TD
     subgraph home[Home]
         C1[fixus<br/>main]
-        H1[fixus-host]
+        H1[fixctl]
     end
     subgraph vps[Server]
         C2[fixus<br/>standby]
-        H2[fixus-host]
+        H2[fixctl]
     end
     C1 -->|socket| H1
     C1 -->|SSH| H2
@@ -69,6 +69,6 @@ machine only if its storage can move there). See [On Kubernetes](container.md#on
 | The agent | ask for actions, read their output | run other commands, approve or pause anything. In the container: see secrets, reach other sites. |
 | The controller | start the agent, read the secrets, reach the hosts | do more on a host than its rules allow, even when it was taken over |
 | The host part | what its `host.toml` lists, within the limits | change its own rules, when root owns them |
-| You, logged in on the machine | everything, with `fixus-host` | |
+| You, logged in on the machine | everything, with `fixctl` | |
 
 More in [What protects you, and what doesn't](security.md).

@@ -7,7 +7,7 @@ part is up to that agent; the rest of this page still holds.
 **`fixus` can only do what is listed.** Arguments are checked against a strict pattern and never reach a
 shell. Units must be allowed in `host.toml`. Databases are never restarted.
 
-**The remote key can only run `fixus-host`.** There the code and config must be owned by root, so the
+**The remote key can only run `fixctl`.** There the code and config must be owned by root, so the
 account it logs in to can't widen its own permissions. Give it
 [an account of its own](remote-host.md#an-account-with-little-power), with sudo only for what you allow.
 

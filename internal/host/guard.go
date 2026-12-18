@@ -124,7 +124,7 @@ func (h *Host) ask() error {
 		}
 	}
 	if h.outside {
-		return refuse(`this needs approval. Report needs_human and say: log in on that machine and run "fixus-host approve %s".`, number)
+		return refuse(`this needs approval. Report needs_human and say: log in on that machine and run "fixctl approve %s".`, number)
 	}
 	return refuse(`this needs approval. Report needs_human and say: approve with "fixus <host> approve %s".`, number)
 }

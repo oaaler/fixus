@@ -1,0 +1,11 @@
+# ~/.config/systemd/user/fixctl@.service: one action. What is allowed: ~/.config/fixus/host.toml.
+[Unit]
+Description=One action of fixctl, for the fixus container
+CollectMode=inactive-or-failed
+
+[Service]
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/fixctl __answer
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal

@@ -40,7 +40,7 @@ func TestOutsideIsNeverAPerson(t *testing.T) {
 	try(true, "changes in the last hour", "restart no-such")
 	try(false, "is not a unit", "restart no-such")
 	config(`mode = "ask"`)
-	try(true, "fixus-host approve 1", "restart no-such")
+	try(true, "fixctl approve 1", "restart no-such")
 	try(true, "only a person who is logged in", "approve 1")
 	try(true, "only a person who is logged in", "@aaaaaaaa approve 1")
 	try(true, "restart no-such", "pending")

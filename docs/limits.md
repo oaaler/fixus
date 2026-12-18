@@ -24,8 +24,8 @@ fixus <host> approve 3      # for this machine
 ```
 
 To approve something on another machine, or on one whose fixus is in a container, log in there and run
-`fixus-host approve 3`. Use the account that fixus uses, and not sudo. Other actions work the same way:
-`fixus-host restart jellyfin`.
+`fixctl approve 3`. Use the account that fixus uses, and not sudo. Other actions work the same way:
+`fixctl restart jellyfin`.
 
 On the controller, in `fixus.toml`:
 
