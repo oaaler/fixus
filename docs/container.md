@@ -51,6 +51,26 @@ On a server you may want the rules in `/etc/fixus`, owned by root, as `fixus hos
 in `/etc/systemd/system` then: in the socket, `SocketUser=` is the account that runs the container; in the service,
 `User=` is the one that does the work, and `ExecStart=/usr/local/lib/fixctl/fixctl __answer --root` refuses rules that aren't root's.
 
+### Who may call the socket
+
+A file permission lets in everything that runs as your account. So the host also asks the kernel who is calling.
+In `host.toml`:
+
+```toml
+[socket]
+unit = "fixus.service"   # the caller must belong to this systemd unit
+user = "fixus"           # and run as this account (default: the one that runs fixctl)
+```
+
+Anyone else is refused. That is written to the audit log and the journal, and the host goes read-only: every
+change is refused until a person on that machine runs `fixctl rearm`. A caller that can't be identified is refused
+the same way. The agent sees this and reports `needs_human`.
+
+This stops other programs of the same account, but not someone who can already edit your files and `host.toml`.
+For a real wall give the container an account of its own, and make the socket a system socket that only that
+account can open: [examples/own-account](https://github.com/oaaler/fixus/tree/main/examples/own-account).
+`SocketUser=fixus` with `SocketMode=0600` keeps everyone else out, and the service still does its work as you.
+
 Two containers on two machines work as a pair: see [A standby](remote-host.md#a-standby). Set `HostName=` in the
 container, since the default name changes.
 

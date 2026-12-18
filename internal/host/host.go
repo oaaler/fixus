@@ -33,10 +33,17 @@ type Config struct {
 	Jobs        []string
 	Never       conf.Regexp
 	Actions     []string
-	LogWithSudo bool `toml:"log_with_sudo"`
-	Limits      struct {
+	LogWithSudo bool     `toml:"log_with_sudo"`
+	LogsAny     bool     `toml:"logs_any"`  // may the agent read the log of any service, not only those it may touch?
+	LogUnits    []string `toml:"log_units"` // more units it may read the log of
+	Socket      struct { // who may call the socket: see caller.go
+		Unit string // the systemd unit the caller belongs to, such as fixus.service
+		User string // the account it runs as, when that isn't this one
+	}
+	Limits struct {
 		ChangesPerHour int           `toml:"changes_per_hour"`
 		RestartEvery   conf.Duration `toml:"restart_every"`
+		CallsPerMinute int           `toml:"calls_per_minute"`
 	}
 	Aliases map[string]string
 	Health  map[string]string
@@ -96,6 +103,7 @@ func Open(remote bool, out, errOut io.Writer) (*Host, error) {
 	h.Mode, h.Engine, h.Quadlets, h.Compose = "act", "podman", true, true
 	h.Never = conf.MustRegexp(`^(.*[-_])?(postgres(ql)?|db|mariadb|mysql)$`)
 	h.Limits.ChangesPerHour = 10
+	h.Limits.CallsPerMinute = 60
 	h.Limits.RestartEvery.UnmarshalText([]byte("24h"))
 	h.Upgrade.BackupDays = 30
 
@@ -189,6 +197,14 @@ func run(args []string, remote, outside bool, out, errOut io.Writer) error {
 		return err
 	}
 	h.outside = outside
+	if outside {
+		if err := os.MkdirAll(h.state, 0o700); err != nil {
+			return err
+		}
+		if err := h.busy(); err != nil {
+			return err
+		}
+	}
 	if len(args) > 0 {
 		if m := problem.FindStringSubmatch(args[0]); m != nil {
 			h.problems, args = strings.Split(m[1], "."), args[1:]

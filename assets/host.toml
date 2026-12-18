@@ -13,11 +13,17 @@ service_user = ""                # when another user owns the services
 # jobs = ["backup"]              # running these again doesn't count as a restart
 # never = '^(.*[-_])?(postgres(ql)?|db|mariadb|mysql|redis)$'
 
+# The agent may read the logs of what it may touch. More:
+# log_units = ["coder"]
+# logs_any = false               # true: the log of any service, as before
+
 # More actions than the standard ones
 # actions = ["tailscale", "system", "arr", "restic", "upgrade"]
 
 # [limits]
 # changes_per_hour = 10
+# calls_per_minute = 60          # what comes in over a socket or SSH; a run needs about 15
+
 # restart_every = "24h"          # one restart per unit and problem
 
 # [health]
@@ -31,3 +37,8 @@ service_user = ""                # when another user owns the services
 
 # [aliases]                      # when the monitoring calls it something else
 # nightly-job = "backup"
+
+# Who may use the socket, checked by the kernel: see docs/container.md
+# [socket]
+# unit = "fixus.service"         # the caller must belong to this systemd unit
+# user = "fixus"                 # and run as this account, when it isn't the one that runs fixctl

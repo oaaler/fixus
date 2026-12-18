@@ -159,7 +159,11 @@ var (
 )
 
 // addHost is "fixus host add". Doing it again updates fixus there.
-func addHost(name, dest string) error {
+// from: the one address this machine's key may log in from (the "from=" of authorized_keys); empty for any.
+func addHost(name, dest, from string) error {
+	if from != "" && !regexp.MustCompile(`^[0-9a-fA-F.:/*]+$`).MatchString(from) {
+		return errors.New("--from takes an address such as 100.81.200.31, or a range such as 100.64.0.0/10")
+	}
 	if !hostName.MatchString(name) {
 		return errors.New("a host name has only a-z, 0-9 and -")
 	}
@@ -256,7 +260,11 @@ func addHost(name, dest string) error {
 	os.Remove(c.keyFile(name))
 	// Only adds a line. The first echo is for a file that doesn't end with a newline.
 	s = ssh(m[1], `umask 077; mkdir -p ~/.ssh; f=~/.ssh/authorized_keys; [ ! -s $f ] || [ -z "$(tail -c1 $f)" ] || echo >> $f; cat >> $f`)
-	s.Stdin = strings.NewReader(`restrict,command="/usr/local/sbin/fixctl" ` + string(public))
+	keyOptions := `restrict,command="/usr/local/sbin/fixctl"`
+	if from != "" {
+		keyOptions = `from="` + from + `",` + keyOptions
+	}
+	s.Stdin = strings.NewReader(keyOptions + " " + string(public))
 	if err := s.Run(); err != nil {
 		return fmt.Errorf("adding the key failed: %w", err)
 	}

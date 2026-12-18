@@ -11,6 +11,10 @@ shell. Units must be allowed in `host.toml`. Databases are never restarted.
 account it logs in to can't widen its own permissions. Give it
 [an account of its own](remote-host.md#an-account-with-little-power), with sudo only for what you allow.
 
+**Only the fixus container may use the socket.** The kernel says who is calling, and anyone else is refused, logged,
+and locks the host read-only until you run `fixctl rearm` there ([details](container.md#who-may-call-the-socket)).
+Over a socket or SSH the agent also reads logs only of what it may touch, and at most `calls_per_minute` calls.
+
 **In the [container](container.md) the agent is locked up as well.** There it is another user that can't read
 fixus's secrets, and it reaches no network except the sites you allow, whichever agent you use. Installed
 without the container, it runs as your own user, and only its own command rules hold it back.

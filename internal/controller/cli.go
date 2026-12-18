@@ -22,7 +22,7 @@ const usage = `fixus: fix failing checks with an AI agent, whose only command is
   fixus run                      one round: monitor, agent, fix, notify (from a timer); --dry-run, --fake
   fixus serve [5m]               a round every 5 minutes, for where there is no systemd timer
   fixus init                     set up this machine, step by step
-  fixus host add <name> <user@host[:port]>   set up another machine, or update fixus there
+  fixus host add <name> <user@host[:port]> [--from <address>]   set up another machine, or update fixus there
   fixus <host> <action> [args]   run an action on a host ("fixus <host> help" lists them)
   fixus monitor [--all]          what the monitoring says is failing
   fixus hosts                    the hosts in your config
@@ -67,10 +67,15 @@ func dispatch(args []string) (int, error) {
 	case "init":
 		return fail(initialize())
 	case "host":
-		if len(rest) != 3 || rest[0] != "add" {
-			return 2, errors.New("usage: fixus host add <name> <user@host[:port]>")
+		usage := errors.New("usage: fixus host add <name> <user@host[:port]> [--from <address>]")
+		if len(rest) != 3 && len(rest) != 5 || rest[0] != "add" || len(rest) == 5 && rest[3] != "--from" {
+			return 2, usage
 		}
-		return fail(addHost(rest[1], rest[2]))
+		from := ""
+		if len(rest) == 5 {
+			from = rest[4]
+		}
+		return fail(addHost(rest[1], rest[2], from))
 	case "migrate":
 		dir := conf.Dir()
 		if len(rest) > 0 {

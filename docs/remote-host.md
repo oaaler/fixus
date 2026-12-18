@@ -86,8 +86,12 @@ rm fixus-key
 **On the remote host**, add one line to `~/.ssh/authorized_keys` of the account it logs in to:
 
 ```
-restrict,command="/usr/local/sbin/fixctl" ssh-ed25519 AAAA... fixus
+from="100.81.200.31",restrict,command="/usr/local/sbin/fixctl" ssh-ed25519 AAAA... fixus
 ```
+
+`from=` is the address the controller connects from, so a copy of the key is no use anywhere else. `fixus host add`
+adds it with `--from 100.81.200.31`. Check in `journalctl -u ssh` on the host which address your controller shows up
+as before you set it: behind a container's NAT it is the machine's address, not the container's.
 
 **On the controller**, add the host to `fixus.toml`. Connect once with your normal key first, so its host key
 is in `known_hosts`.

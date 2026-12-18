@@ -58,7 +58,17 @@ func run(name string, args []string) int {
 			if err != nil {
 				return report(err)
 			}
-			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int { return host.Answer(args, strict, out, errOut) }))
+			peer, err := wire.PeerOf(c)
+			if err != nil {
+				return report(err)
+			}
+			return report(wire.Answer(c, func(args []string, out, errOut io.Writer) int {
+				if err := host.CheckCaller(strict, peer.PID, peer.UID); err != nil {
+					fmt.Fprintln(errOut, err)
+					return 2
+				}
+				return host.Answer(args, strict, out, errOut)
+			}))
 		case "__get":
 			if len(args) != 2 {
 				return 2

@@ -50,6 +50,9 @@ func (h *Host) guard(do func() error) (err error) {
 }
 
 func (h *Host) mayChange() error {
+	if why := h.locked(); why != "" {
+		return refuse("this host is read-only since an unknown caller used the socket (%s). Report needs_human: a person must run 'fixctl rearm' on it.", why)
+	}
 	if h.args[0] == "approve" {
 		return refuse("only a person who is logged in on this machine can approve")
 	}

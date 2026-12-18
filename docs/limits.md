@@ -11,7 +11,12 @@ jobs = ["backup"]        # running these again is normal, so it doesn't count as
 [limits]
 changes_per_hour = 10    # that fixus may make by itself on this host
 restart_every = "24h"    # one restart per unit and problem, until it is fixed
+calls_per_minute = 60    # what comes in over a socket or SSH; a run needs about 15
 ```
+
+**Logs.** Over a socket or SSH, `logs` and `logs-grep` work only for the units the host may touch (see `units`),
+plus `log_units = ["name", ...]`. `logs_any = true` brings back the log of any service. On the machine itself you
+can always read everything.
 
 Only one change happens at a time, and none while an upgrade runs. The mode and the limits don't apply to you when
 you are on the machine itself. What comes in over SSH or from a [container](container.md) always counts as the agent,

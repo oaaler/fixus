@@ -1,0 +1,14 @@
+# /etc/systemd/system/fixctl@.service: one action, done as the account that owns the services (here: you).
+# Replace "me" and 1000. The caller must be "fixus" in fixus.service: see [socket] in host.toml.
+[Unit]
+Description=One action of fixctl, for the fixus container
+CollectMode=inactive-or-failed
+
+[Service]
+User=me
+Environment=XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+Environment=PATH=/home/me/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/lib/fixctl/fixctl __answer
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal

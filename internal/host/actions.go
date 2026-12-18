@@ -59,6 +59,7 @@ var core = []action{
 	changes("start <unit>", "start a stopped unit; does nothing when it runs", start),
 	changes("restart <unit>", "last resort; refused while the app is in use", restart),
 	changes("approve <number>", "run something that waits for approval (only a person can)", approve),
+	reads("rearm", "after an unknown caller: allow changes again (only a person can)", rearm),
 	reads("controllers", "controllers this host has heard from, and how many seconds ago", controllers),
 	reads("pending", "what waits for approval", showPending),
 	reads("audit [lines]", "every change that was made or refused here", audit),
@@ -316,6 +317,9 @@ func logs(h *Host, args []string) error {
 	if len(args) == 0 {
 		return refuse("which unit?")
 	}
+	if err := h.mayRead(args[0]); err != nil {
+		return err
+	}
 	text, err := h.logs(args[0], count(args, 1))
 	if err == nil {
 		h.say("%s", strings.TrimRight(text, "\n"))
@@ -326,6 +330,9 @@ func logs(h *Host, args []string) error {
 func logsGrep(h *Host, args []string) error {
 	if len(args) != 2 {
 		return refuse("usage: logs-grep <unit> <word>")
+	}
+	if err := h.mayRead(args[0]); err != nil {
+		return err
 	}
 	text, err := h.logs(args[0], 5000)
 	if err != nil {

@@ -1,0 +1,15 @@
+# /etc/systemd/system/fixctl.socket: the container runs as the account "fixus" and is the only one that can open this.
+[Unit]
+Description=fixctl: the actions the fixus container may ask for
+
+[Socket]
+ListenStream=/run/fixctl/host.sock
+DirectoryMode=0755
+SocketUser=fixus
+SocketGroup=fixus
+SocketMode=0600
+Accept=yes
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target
