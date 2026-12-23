@@ -1,29 +1,72 @@
 name: release
+# "Run workflow" raises the last version by the part chosen; a pushed tag is used as it is.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 permissions:
   contents: write
   id-token: write
   attestations: write
   packages: write
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
   release:
+    needs: test
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Version
+        id: ver
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            last=$(git tag --list 'v*.*.*' --sort=-v:refname | head -1)
+            IFS=. read -r major minor patch <<< "${last#v}"
+            case "$BUMP" in
+              major) major=$((major + 1)); minor=0; patch=0 ;;
+              minor) minor=$((minor + 1)); patch=0 ;;
+              *) patch=$((patch + 1)) ;;
+            esac
+            echo "$major.$minor.$patch" > assets/VERSION
+            tag=v$major.$minor.$patch
+          else
+            tag=$GITHUB_REF_NAME
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Build
         run: |
-          [[ v$(cat assets/VERSION) == "$GITHUB_REF_NAME" ]] || { echo "assets/VERSION is not $GITHUB_REF_NAME"; exit 1; }
+          [[ v$(cat assets/VERSION) == "$TAG" ]] || { echo "assets/VERSION is not $TAG"; exit 1; }
           for arch in amd64 arm64; do CGO_ENABLED=0 GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "dist/fixus-linux-$arch" .; done
           cd dist && sha256sum fixus-* > SHA256SUMS && cat SHA256SUMS
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/fixus-*
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+      - name: Commit and tag the new version
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git commit -m "Release $TAG" assets/VERSION
+          git tag "$TAG"
+          git push --atomic origin "HEAD:$GITHUB_REF_NAME" "$TAG"
+      - run: gh release create "$TAG" dist/* --generate-notes --latest
         env:
           GH_TOKEN: ${{ github.token }}
   image:   # without an agent: see docs/container.md
@@ -31,11 +74,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - run: |
           docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
           image=ghcr.io/${GITHUB_REPOSITORY,,}
-          docker buildx build --push --target fixus --platform linux/amd64,linux/arm64 -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" .
+          docker buildx build --push --target fixus --platform linux/amd64,linux/arm64 -t "$image:${TAG#v}" -t "$image:latest" .
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}

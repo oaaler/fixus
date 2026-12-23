@@ -120,6 +120,6 @@ As a site: https://oaaler.github.io/fixus/
 
 `go build .` builds it and `go test ./...` runs the small tests. `tests/run.sh` runs everything against fake services in a temporary folder. `tests/real.sh` breaks and upgrades
 real containers over SSH; it runs on GitHub, on a machine that is thrown away.
-`tests/docs.sh` checks that commands, settings and metrics in the docs exist. A tag like `v0.4.0` makes a release.
+`tests/docs.sh` checks that commands, settings and metrics in the docs exist. Releases: run the "release" workflow on `main` and pick patch, minor or major (a pushed `v*` tag works too).
 
 MIT license. Not affiliated with Anthropic or the Gatus project.
