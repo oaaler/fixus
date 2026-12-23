@@ -19,7 +19,7 @@ func (h *Host) inUse(u unit) string {
 	if kind == "" {
 		return ""
 	}
-	for _, file := range fleet.Files(h.skills, h.dir, "in-use.d") {
+	for _, file := range fleet.Files(h.playbooks, h.dir, "in-use.d") {
 		if base := filepath.Base(file); base != kind && base != kind+".sh" {
 			continue
 		}

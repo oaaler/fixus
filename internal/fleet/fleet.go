@@ -1,9 +1,10 @@
-// Package fleet reads a release of the fleet config: skills, and the roles that say which of them a host has.
+// Package fleet reads a release of the fleet config: playbooks, and the roles that say which of them a host has.
+// A playbook is a folder for one capability: SKILL.md (a Claude Code skill) and the scripts that go with it.
 //
 //	<dir>/current -> releases/v1.2.3     (switched in one step by whatever installs releases)
-//	  roles/<role>.toml                  skills = ["coder", ...]
-//	  skills/<name>/SKILL.md             for the agent, in Claude Code's format
-//	  skills/<name>/{actions,upgrades,in-use}.d/   for the host
+//	  roles/<role>.toml                  playbooks = ["coder", ...]
+//	  playbooks/<name>/SKILL.md             for the agent, in Claude Code's format
+//	  playbooks/<name>/{actions,upgrades,in-use}.d/   for the host
 package fleet
 
 import (
@@ -26,12 +27,12 @@ type Config struct {
 	Roles []string
 }
 
-type Skill struct{ Name, Dir string }
+type Playbook struct{ Name, Dir string }
 
 var name = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
-// Load gives the skills of the roles in the current release. Without a config, or before the first release, none.
-func Load(c Config) ([]Skill, error) {
+// Load gives the playbooks of the roles in the current release. Without a config, or before the first release, none.
+func Load(c Config) ([]Playbook, error) {
 	if c.Dir == "" {
 		return nil, nil
 	}
@@ -47,10 +48,10 @@ func Load(c Config) ([]Skill, error) {
 	return read(root, c.Roles)
 }
 
-func read(root string, roles []string) ([]Skill, error) {
+func read(root string, roles []string) ([]Playbook, error) {
 	var names []string
 	for _, r := range roles {
-		var role struct{ Skills []string }
+		var role struct{ Playbooks []string }
 		if !name.MatchString(r) {
 			return nil, fmt.Errorf("fleet: a role has only a-z, 0-9 and -: %q", r)
 		}
@@ -61,17 +62,17 @@ func read(root string, roles []string) ([]Skill, error) {
 		if err := conf.Load(file, &role); err != nil {
 			return nil, fmt.Errorf("fleet: %w", err)
 		}
-		names = append(names, role.Skills...)
+		names = append(names, role.Playbooks...)
 	}
 	slices.Sort(names)
-	var out []Skill
+	var out []Playbook
 	for _, n := range slices.Compact(names) {
-		s := Skill{Name: n, Dir: filepath.Join(root, "skills", n)}
+		s := Playbook{Name: n, Dir: filepath.Join(root, "playbooks", n)}
 		if !name.MatchString(n) {
-			return nil, fmt.Errorf("fleet: a skill has only a-z, 0-9 and -: %q", n)
+			return nil, fmt.Errorf("fleet: a playbook has only a-z, 0-9 and -: %q", n)
 		}
 		if err := s.check(); err != nil {
-			return nil, fmt.Errorf("fleet: skill %s: %w", n, err)
+			return nil, fmt.Errorf("fleet: playbook %s: %w", n, err)
 		}
 		out = append(out, s)
 	}
@@ -79,7 +80,7 @@ func read(root string, roles []string) ([]Skill, error) {
 }
 
 // check wants the frontmatter Claude Code reads, and no links: they could point outside the release.
-func (s Skill) check() error {
+func (s Playbook) check() error {
 	b, err := os.ReadFile(filepath.Join(s.Dir, "SKILL.md"))
 	if err != nil {
 		return err
@@ -111,7 +112,7 @@ func (s Skill) check() error {
 	})
 }
 
-// Lint checks every role and skill of a folder that isn't installed yet.
+// Lint checks every role and playbook of a folder that isn't installed yet.
 func Lint(root string) error {
 	files, _ := filepath.Glob(filepath.Join(root, "roles", "*.toml"))
 	if len(files) == 0 {
@@ -126,21 +127,21 @@ func Lint(root string) error {
 			return err
 		}
 	}
-	dirs, _ := filepath.Glob(filepath.Join(root, "skills", "*"))
+	dirs, _ := filepath.Glob(filepath.Join(root, "playbooks", "*"))
 	for _, d := range dirs {
-		if err := (Skill{Name: filepath.Base(d), Dir: d}).check(); err != nil {
-			return fmt.Errorf("fleet: skill %s: %w", filepath.Base(d), err)
+		if err := (Playbook{Name: filepath.Base(d), Dir: d}).check(); err != nil {
+			return fmt.Errorf("fleet: playbook %s: %w", filepath.Base(d), err)
 		}
 	}
 	return nil
 }
 
-// Files lists the files of one kind ("actions.d") for a host: those of the skills, then those in its own config
-// folder. A file from a skill replaces a local one of the same name.
-func Files(skills []Skill, local, kind string) (out []string) {
+// Files lists the files of one kind ("actions.d") for a host: those of the playbooks, then those in its own config
+// folder. A file from a playbook replaces a local one of the same name.
+func Files(playbooks []Playbook, local, kind string) (out []string) {
 	seen := map[string]bool{}
 	var dirs []string
-	for _, s := range skills {
+	for _, s := range playbooks {
 		dirs = append(dirs, filepath.Join(s.Dir, kind))
 	}
 	for i, d := range append(dirs, filepath.Join(local, kind)) {
@@ -159,14 +160,14 @@ func Files(skills []Skill, local, kind string) (out []string) {
 	return out
 }
 
-// ForAgent writes the skills' instructions, not their scripts, to <project>/.claude/skills.
-func ForAgent(skills []Skill, project string) error {
+// ForAgent writes the playbooks' instructions, not their scripts, to <project>/.claude/skills.
+func ForAgent(playbooks []Playbook, project string) error {
 	for _, dir := range []string{project, filepath.Join(project, ".claude"), filepath.Join(project, ".claude", "skills")} {
 		if err := errors.Join(os.MkdirAll(dir, 0o755), os.Chmod(dir, 0o755)); err != nil {
 			return err
 		}
 	}
-	for _, s := range skills {
+	for _, s := range playbooks {
 		dir := filepath.Join(project, ".claude", "skills", s.Name)
 		b, err := os.ReadFile(filepath.Join(s.Dir, "SKILL.md"))
 		file := filepath.Join(dir, "SKILL.md")

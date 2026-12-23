@@ -35,15 +35,15 @@ type agent struct {
 	read    func(file string) (report string, r record) // also what it cost, if it says so
 }
 
-// withSkills lets Claude Code open these skills and no others, such as its own.
-func withSkills(a agent, skills []fleet.Skill) agent {
-	if a.name != "claude" || len(skills) == 0 {
+// withPlaybooks lets Claude Code open these as skills and no others, such as its own.
+func withPlaybooks(a agent, playbooks []fleet.Playbook) agent {
+	if a.name != "claude" || len(playbooks) == 0 {
 		return a
 	}
 	a.args = slices.Clone(a.args)
 	i := slices.Index(a.args, "--tools") + 1
 	a.args[i] += ",Skill"
-	for _, s := range skills {
+	for _, s := range playbooks {
 		a.args = append(a.args, "Skill("+s.Name+")") // --allowedTools is last
 	}
 	return a
@@ -89,19 +89,19 @@ func (c *Controller) runAgent(a agent, work, log, errFile string) error {
 			return err
 		}
 	}
-	var skills []fleet.Skill
+	var playbooks []fleet.Playbook
 	if a.name == "claude" {
-		if skills, err = fleet.Load(c.Fleet); err != nil { // the run goes on with the runbook alone
-			complain("skills", err)
+		if playbooks, err = fleet.Load(c.Fleet); err != nil { // the run goes on with the runbook alone
+			complain("playbooks", err)
 		}
-		a = withSkills(a, skills)
+		a = withPlaybooks(a, playbooks)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), c.Limits.TimeLimit.Duration)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, a.command, a.args...)
 	text := c.prompt(work)
-	if len(skills) > 0 {
-		text += "\n\nSkills: before acting on a check, open every skill whose description matches it, and follow it."
+	if len(playbooks) > 0 {
+		text += "\n\nPlaybooks: they are your skills. Before acting on a check, open every skill whose description matches it, and follow it."
 	}
 	a.prompt(cmd, text)
 	cmd.Dir = filepath.Join(c.runtime, "work") // outside $HOME, so no personal CLAUDE.md or AGENTS.md is picked up
@@ -123,14 +123,14 @@ func (c *Controller) runAgent(a agent, work, log, errFile string) error {
 		}
 	}
 	if boxed() {
-		done, err := c.box(cmd, work, a.domains, skills)
+		done, err := c.box(cmd, work, a.domains, playbooks)
 		if err != nil {
 			return errors.Join(err, sys.Write(errFile, err.Error()+"\n", 0o600))
 		}
 		defer done()
-	} else if len(skills) > 0 {
+	} else if len(playbooks) > 0 {
 		cmd.Dir = filepath.Join(work, "project")
-		if err := fleet.ForAgent(skills, cmd.Dir); err != nil {
+		if err := fleet.ForAgent(playbooks, cmd.Dir); err != nil {
 			return err
 		}
 	}

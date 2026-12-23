@@ -21,9 +21,9 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("before the first release: %v %v", s, err)
 	}
 	r := filepath.Join(dir, "releases", "v1")
-	write(t, r+"/roles/vps.toml", `skills = ["coder"]`)
-	write(t, r+"/skills/coder/SKILL.md", "---\nname: coder\ndescription: x\n---\nbody\n")
-	write(t, r+"/skills/coder/actions.d/a.sh", "")
+	write(t, r+"/roles/vps.toml", `playbooks = ["coder"]`)
+	write(t, r+"/playbooks/coder/SKILL.md", "---\nname: coder\ndescription: x\n---\nbody\n")
+	write(t, r+"/playbooks/coder/actions.d/a.sh", "")
 	os.Symlink("releases/v1", filepath.Join(dir, "current"))
 	s, err := Load(c)
 	if err != nil || len(s) != 1 || Lint(r) != nil {
@@ -43,13 +43,13 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{"no frontmatter", "---\nname: other\ndescription: x\n---\n", "---\nname: coder\ndescription: x\nallowed-tools: Bash\n---\n"} {
-		write(t, r+"/skills/coder/SKILL.md", bad)
+		write(t, r+"/playbooks/coder/SKILL.md", bad)
 		if _, err := Load(c); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
 	}
-	write(t, r+"/skills/coder/SKILL.md", "---\nname: coder\ndescription: x\n---\n")
-	os.Symlink("/etc/passwd", r+"/skills/coder/leak")
+	write(t, r+"/playbooks/coder/SKILL.md", "---\nname: coder\ndescription: x\n---\n")
+	os.Symlink("/etc/passwd", r+"/playbooks/coder/leak")
 	if _, err := Load(c); err == nil {
 		t.Error("accepted a link")
 	}

@@ -100,7 +100,7 @@ func (h *Host) loadActions() error {
 		}
 		h.actions = append(h.actions, groups[g]...)
 	}
-	for _, file := range fleet.Files(h.skills, h.dir, "actions.d") {
+	for _, file := range fleet.Files(h.playbooks, h.dir, "actions.d") {
 		f, err := os.Open(file)
 		if err != nil {
 			return refuse("%v", err)
@@ -146,7 +146,7 @@ func quiet(err error) error {
 
 // scripts lists the files in actions.d/ that define a function.
 func (h *Host) scripts(function string) (out []string) {
-	for _, f := range fleet.Files(h.skills, h.dir, "actions.d") {
+	for _, f := range fleet.Files(h.playbooks, h.dir, "actions.d") {
 		if strings.HasSuffix(f, ".sh") && defines(f, function) {
 			out = append(out, f)
 		}

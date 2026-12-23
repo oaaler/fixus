@@ -26,7 +26,7 @@ func Basic(user, password string) string {
 // recipe finds upgrades.d/<component>.toml (an image) or .sh (anything else).
 func (h *Host) recipe(args []string) (string, error) {
 	if c := first(args); actionRe.MatchString(c) {
-		files := fleet.Files(h.skills, h.dir, "upgrades.d")
+		files := fleet.Files(h.playbooks, h.dir, "upgrades.d")
 		for _, ext := range []string{".toml", ".sh"} {
 			for _, f := range files {
 				if filepath.Base(f) == c+ext {

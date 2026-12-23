@@ -46,7 +46,7 @@ type Config struct {
 	Hosts        map[string]string
 	KnownFixes   map[string]string `toml:"known_fixes"`
 	Env          map[string]string // for your own programs
-	Fleet        fleet.Config      // skills for the agent, of the roles of the hosts it looks after
+	Fleet        fleet.Config      // playbooks for the agent, of the roles of the hosts it looks after
 	Claude       struct {
 		Model    string
 		MaxTurns int `toml:"max_turns"`

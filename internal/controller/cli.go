@@ -231,8 +231,8 @@ func (c *Controller) doctor() (code int) {
 	}
 	check("runbook at "+c.Runbook, err)
 	if c.Fleet.Dir != "" {
-		skills, err := fleet.Load(c.Fleet)
-		check(fmt.Sprintf("%d skills from %s", len(skills), c.Fleet.Dir), err)
+		playbooks, err := fleet.Load(c.Fleet)
+		check(fmt.Sprintf("%d playbooks from %s", len(playbooks), c.Fleet.Dir), err)
 	}
 	if _, err := os.Stat(c.Secrets); err != nil {
 		fmt.Println("--    no secrets file (optional)")

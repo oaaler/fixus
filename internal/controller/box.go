@@ -37,7 +37,7 @@ const (
 func boxed() bool { return os.Getenv(boxEnv) != "" }
 
 // box changes cmd so that it runs in the box. It must be closed after the run.
-func (c *Controller) box(cmd *exec.Cmd, work string, domains []string, skills []fleet.Skill) (close func(), err error) {
+func (c *Controller) box(cmd *exec.Cmd, work string, domains []string, playbooks []fleet.Playbook) (close func(), err error) {
 	uid, err := strconv.Atoi(os.Getenv(boxEnv))
 	if err != nil || uid < 1 {
 		return nil, fmt.Errorf("%s must be the number of a user that isn't root", boxEnv)
@@ -96,9 +96,9 @@ func (c *Controller) box(cmd *exec.Cmd, work string, domains []string, skills []
 	path := cmd.Path
 	cmd.Path, cmd.Args = self, append([]string{self, "__agent", path}, cmd.Args[1:]...)
 	cmd.Dir = home
-	if len(skills) > 0 { // root's folder: the agent reads the skills and can't change them
+	if len(playbooks) > 0 { // root's folder: the agent reads the playbooks and can't change them
 		cmd.Dir = filepath.Join(dir, "project")
-		if err := fleet.ForAgent(skills, cmd.Dir); err != nil {
+		if err := fleet.ForAgent(playbooks, cmd.Dir); err != nil {
 			close()
 			return nil, err
 		}

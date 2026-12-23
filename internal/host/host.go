@@ -51,7 +51,7 @@ type Config struct {
 		RestartEvery   conf.Duration `toml:"restart_every"`
 		CallsPerMinute int           `toml:"calls_per_minute"`
 	}
-	Fleet   fleet.Config // skills from a release of the fleet config
+	Fleet   fleet.Config // playbooks from a release of the fleet config
 	Aliases map[string]string
 	Health  map[string]string
 	Reload  map[string]string
@@ -84,16 +84,16 @@ func refuse(format string, a ...any) error {
 
 type Host struct {
 	Config
-	dir      string // config
-	state    string
-	remote   bool // only root's config counts
-	outside  bool // asked over SSH or a socket
-	out, err io.Writer
-	problems []string // ids of the failing checks, when the agent asks; empty for a person
-	args     []string
-	actions  []action
-	rows     []container
-	skills   []fleet.Skill
+	dir       string // config
+	state     string
+	remote    bool // only root's config counts
+	outside   bool // asked over SSH or a socket
+	out, err  io.Writer
+	problems  []string // ids of the failing checks, when the agent asks; empty for a person
+	args      []string
+	actions   []action
+	rows      []container
+	playbooks []fleet.Playbook
 
 	serviceHome, serviceRuntime string // only when service_user is someone else
 }
@@ -150,7 +150,7 @@ func Open(remote bool, out, errOut io.Writer) (*Host, error) {
 		h.Fleet.Dir = conf.Path(h.dir, h.Fleet.Dir)
 	}
 	var err error
-	if h.skills, err = fleet.Load(h.Fleet); err != nil {
+	if h.playbooks, err = fleet.Load(h.Fleet); err != nil {
 		return nil, refuse("%v", err)
 	}
 	if err := h.loadActions(); err != nil {
