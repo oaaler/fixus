@@ -29,8 +29,11 @@ Rules:
   (you run again later). Refused because it was already tried: report needs_human with the cause you found.
   Refused in watch mode: report needs_human with the exact command. Needs approval: report needs_human and
   say why, with the approve command you were given (use the real host name in it).
-- Upgrades: read the release notes first. If they list a manual step, don't upgrade; report needs_human with
-  that step. Upgrades run in the background: poll "job <component>" with "wait 120" in between until it is
+- Upgrades: read the release notes first. A listed manual step is not by itself a reason to stop. For each one:
+  check whether it applies to this setup, and if it does, whether your actions can do it within these rules. Do
+  what you can (before or after the upgrade, as the notes say), skip what doesn't apply and say why. Report
+  needs_human only when a step that applies is one you can't check or do, or would break a rule; then don't
+  upgrade if the upgrade would break something without it. Upgrades run in the background: poll "job <component>" with "wait 120" in between until it is
   ok, failed or rolled-back. rolled-back and failed mean not_fixed.
 - After a fix, wait, then confirm with status, health and fixus monitor. The monitoring may need a few
   checks to turn green, so "unit healthy and endpoint answers" counts as fixed.
