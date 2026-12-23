@@ -14,6 +14,7 @@ import (
 
 	"github.com/oaaler/fixus/assets"
 	"github.com/oaaler/fixus/internal/conf"
+	"github.com/oaaler/fixus/internal/fleet"
 	"github.com/oaaler/fixus/internal/host"
 	"github.com/oaaler/fixus/internal/sys"
 )
@@ -30,11 +31,12 @@ const usage = `fixus: fix failing checks with an AI agent, whose only command is
   fixus history [n]              the last runs: when, result, checks, what happened
   fixus pause [2h], resume       do nothing for a while
   fixus doctor                   check the setup
+  fixus lint <folder>            check a fleet config before it is installed
   fixus migrate [folder]         turn the old fixus.conf and host.conf into TOML
   fixus version`
 
 // Names that can't be used for a host.
-var commands = []string{"run", "serve", "init", "host", "hosts", "monitor", "needs", "history", "pause", "resume", "doctor", "migrate", "version", "help"}
+var commands = []string{"run", "serve", "init", "host", "hosts", "monitor", "needs", "history", "pause", "resume", "doctor", "lint", "migrate", "version", "help"}
 
 // Main is the fixus command.
 func Main(args []string) int {
@@ -50,7 +52,7 @@ func dispatch(args []string) (int, error) {
 		args = []string{"help"}
 	}
 	inside, rest := os.Getenv("FIXUS_INSIDE_RUN"), args[1:]
-	if inside != "" && slices.Contains([]string{"run", "serve", "pause", "resume", "init", "host", "migrate"}, args[0]) {
+	if inside != "" && slices.Contains([]string{"run", "serve", "pause", "resume", "init", "host", "migrate", "lint"}, args[0]) {
 		return 2, host.Refusal("not from inside a run")
 	}
 	switch args[0] {
@@ -64,6 +66,11 @@ func dispatch(args []string) (int, error) {
 		return Run(rest)
 	case "serve":
 		return fail(Serve(rest))
+	case "lint":
+		if len(rest) != 1 {
+			return 2, errors.New("usage: fixus lint <folder of a fleet config>")
+		}
+		return fail(fleet.Lint(rest[0]))
 	case "init":
 		return fail(initialize())
 	case "host":
@@ -223,6 +230,10 @@ func (c *Controller) doctor() (code int) {
 		err = errors.New("it is empty")
 	}
 	check("runbook at "+c.Runbook, err)
+	if c.Fleet.Dir != "" {
+		skills, err := fleet.Load(c.Fleet)
+		check(fmt.Sprintf("%d skills from %s", len(skills), c.Fleet.Dir), err)
+	}
 	if _, err := os.Stat(c.Secrets); err != nil {
 		fmt.Println("--    no secrets file (optional)")
 	} else {

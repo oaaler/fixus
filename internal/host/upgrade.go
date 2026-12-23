@@ -14,6 +14,7 @@ import (
 
 	"github.com/oaaler/fixus/assets"
 	"github.com/oaaler/fixus/internal/conf"
+	"github.com/oaaler/fixus/internal/fleet"
 	"github.com/oaaler/fixus/internal/sys"
 )
 
@@ -25,9 +26,12 @@ func Basic(user, password string) string {
 // recipe finds upgrades.d/<component>.toml (an image) or .sh (anything else).
 func (h *Host) recipe(args []string) (string, error) {
 	if c := first(args); actionRe.MatchString(c) {
+		files := fleet.Files(h.skills, h.dir, "upgrades.d")
 		for _, ext := range []string{".toml", ".sh"} {
-			if f := filepath.Join(h.dir, "upgrades.d", c+ext); exists(f) {
-				return f, nil
+			for _, f := range files {
+				if filepath.Base(f) == c+ext {
+					return f, nil
+				}
 			}
 		}
 	}

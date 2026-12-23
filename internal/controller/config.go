@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/oaaler/fixus/internal/conf"
+	"github.com/oaaler/fixus/internal/fleet"
 	"github.com/oaaler/fixus/internal/host"
 	"github.com/oaaler/fixus/internal/secrets"
 	"github.com/oaaler/fixus/internal/sys"
@@ -45,6 +46,7 @@ type Config struct {
 	Hosts        map[string]string
 	KnownFixes   map[string]string `toml:"known_fixes"`
 	Env          map[string]string // for your own programs
+	Fleet        fleet.Config      // skills for the agent, of the roles of the hosts it looks after
 	Claude       struct {
 		Model    string
 		MaxTurns int `toml:"max_turns"`
@@ -106,6 +108,9 @@ func open() (*Controller, error) {
 	}
 	if c.Tailnet.Up {
 		sys.Socks5 = c.Tailnet.Socks5
+	}
+	if c.Fleet.Dir != "" {
+		c.Fleet.Dir = conf.Path(c.dir, c.Fleet.Dir)
 	}
 	for _, p := range []*string{&c.Secrets, &c.Runbook, &c.Notes, &c.KnownHosts, &c.SSHKey, &c.Heartbeat, &c.Metrics.File} {
 		*p = conf.Path(c.dir, *p)

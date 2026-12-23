@@ -18,6 +18,7 @@ import (
 
 	"github.com/oaaler/fixus/assets"
 	"github.com/oaaler/fixus/internal/conf"
+	"github.com/oaaler/fixus/internal/fleet"
 	"github.com/oaaler/fixus/internal/sys"
 )
 
@@ -50,6 +51,7 @@ type Config struct {
 		RestartEvery   conf.Duration `toml:"restart_every"`
 		CallsPerMinute int           `toml:"calls_per_minute"`
 	}
+	Fleet   fleet.Config // skills from a release of the fleet config
 	Aliases map[string]string
 	Health  map[string]string
 	Reload  map[string]string
@@ -91,6 +93,7 @@ type Host struct {
 	args     []string
 	actions  []action
 	rows     []container
+	skills   []fleet.Skill
 
 	serviceHome, serviceRuntime string // only when service_user is someone else
 }
@@ -142,6 +145,13 @@ func Open(remote bool, out, errOut io.Writer) (*Host, error) {
 		if u.Uid != fmt.Sprint(os.Geteuid()) {
 			h.serviceHome, h.serviceRuntime = u.HomeDir, "/run/user/"+u.Uid
 		}
+	}
+	if h.Fleet.Dir != "" {
+		h.Fleet.Dir = conf.Path(h.dir, h.Fleet.Dir)
+	}
+	var err error
+	if h.skills, err = fleet.Load(h.Fleet); err != nil {
+		return nil, refuse("%v", err)
 	}
 	if err := h.loadActions(); err != nil {
 		return nil, err

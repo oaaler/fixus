@@ -16,6 +16,7 @@ import (
 
 	"github.com/oaaler/fixus/assets"
 	"github.com/oaaler/fixus/internal/conf"
+	"github.com/oaaler/fixus/internal/fleet"
 	"github.com/oaaler/fixus/internal/sys"
 )
 
@@ -99,11 +100,7 @@ func (h *Host) loadActions() error {
 		}
 		h.actions = append(h.actions, groups[g]...)
 	}
-	files, _ := filepath.Glob(filepath.Join(h.dir, "actions.d", "*"))
-	for _, file := range files {
-		if info, err := os.Stat(file); err != nil || info.IsDir() || strings.HasSuffix(file, "~") {
-			continue
-		}
+	for _, file := range fleet.Files(h.skills, h.dir, "actions.d") {
 		f, err := os.Open(file)
 		if err != nil {
 			return refuse("%v", err)
@@ -149,9 +146,8 @@ func quiet(err error) error {
 
 // scripts lists the files in actions.d/ that define a function.
 func (h *Host) scripts(function string) (out []string) {
-	files, _ := filepath.Glob(filepath.Join(h.dir, "actions.d", "*.sh"))
-	for _, f := range files {
-		if defines(f, function) {
+	for _, f := range fleet.Files(h.skills, h.dir, "actions.d") {
+		if strings.HasSuffix(f, ".sh") && defines(f, function) {
 			out = append(out, f)
 		}
 	}

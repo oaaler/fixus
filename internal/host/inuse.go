@@ -3,12 +3,12 @@ package host
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/oaaler/fixus/internal/fleet"
 	"github.com/oaaler/fixus/internal/sys"
 )
 
@@ -19,8 +19,8 @@ func (h *Host) inUse(u unit) string {
 	if kind == "" {
 		return ""
 	}
-	for _, file := range []string{filepath.Join(h.dir, "in-use.d", kind+".sh"), filepath.Join(h.dir, "in-use.d", kind)} {
-		if _, err := os.Stat(file); err != nil {
+	for _, file := range fleet.Files(h.skills, h.dir, "in-use.d") {
+		if base := filepath.Base(file); base != kind && base != kind+".sh" {
 			continue
 		}
 		c, err := h.script(file, "in_use_"+strings.ReplaceAll(kind, "-", "_"), u.name)
