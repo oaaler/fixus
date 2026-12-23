@@ -81,7 +81,7 @@ jobs:
       - run: |
           docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
           image=ghcr.io/${GITHUB_REPOSITORY,,}
-          docker buildx build --push --target fixus --platform linux/amd64,linux/arm64 -t "$image:${TAG#v}" -t "$image:latest" .
+          docker buildx build --push --target fixus --platform linux/amd64,linux/arm64 -f Containerfile -t "$image:${TAG#v}" -t "$image:latest" .
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}
