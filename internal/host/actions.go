@@ -55,6 +55,7 @@ var core = []action{
 	reads("free", "memory and load", func(h *Host, _ []string) error {
 		return errors.Join(h.show(exec.Command("free", "-h")), h.show(exec.Command("uptime")))
 	}),
+	reads("top [cpu|mem]", "the processes using the most CPU (or memory), with load and memory", top),
 	reads("wait <seconds>", "pause, at most 120", wait),
 	changes("reload <unit>", "re-read the config without stopping", reload),
 	changes("start <unit>", "start a stopped unit; does nothing when it runs", start),
@@ -86,6 +87,25 @@ var groups = map[string][]action{
 		changes("upgrade <component> [version]", "back up, upgrade, wait for health, roll back if unhealthy", startUpgrade),
 		reads("job <component>", "state of that upgrade (running, ok, failed, rolled-back) and its last log lines", job),
 	},
+}
+
+// top shows the host's processes by program name only: command lines can hold secrets.
+func top(h *Host, args []string) error {
+	sort := "%CPU"
+	switch {
+	case len(args) == 1 && args[0] == "mem":
+		sort = "%MEM"
+	case len(args) > 1 || len(args) == 1 && args[0] != "cpu":
+		return refuse("usage: top [cpu|mem]")
+	}
+	out, err := sys.Output(exec.Command("top", "-b", "-n", "1", "-w", "160", "-o", sort))
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
+	// Five lines of totals, a blank one, the header and 20 processes.
+	fmt.Fprintln(h.out, strings.Join(lines[:min(len(lines), 27)], "\n"))
+	return nil
 }
 
 // ---- your own scripts in actions.d/ ----
